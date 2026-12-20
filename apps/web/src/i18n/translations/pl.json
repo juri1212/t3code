@@ -25488,5 +25488,9 @@
   "d474542c17ada902": "Dodaj nadpisanie",
   "8077d6efcae6cf94": "Wczytywanie zgłoszeń",
   "cd87cdd348f8dc82": "Nie udało się wczytać zgłoszeń",
-  "8d152cc8a5489b5d": "Wartość"
+  "8d152cc8a5489b5d": "Wartość",
+  "f5c2a5f515cb3b99": "Nie udało się otworzyć wątku dla tego zgłoszenia",
+  "ab2a7b7700e6a0ea": "Pracuj nad zgłoszeniem",
+  "c588537ed6d1bb4d": ["Rozpocznij wątek dla ", ["issue"], " ze zgłoszeniem obok"],
+  "8bafd6b009d13cd2": "Pracuj nad zgłoszeniem"
 }

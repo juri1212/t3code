@@ -7,7 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/issues";
 import type { EnvironmentId, IssueCommentAudience } from "@t3tools/contracts";
 import { useMessages, useGT } from "gt-react-native";
-import { useContext, useRef, useState } from "react";
+import { type ReactNode, useContext, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import Animated from "react-native-reanimated";
 
@@ -40,6 +40,21 @@ import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPrese
 // The thread composer's editor starts after its attachment button; this keeps the same text inset.
 const EDITOR_LEADING_INSET = 14;
 
+/** What sending the composer does: comment on the issue, or start a thread linked to it. */
+export type IssueComposerPurpose = "comment" | "thread";
+
+/** Each purpose keeps its own draft, so a thread's prompt never lands as a comment. */
+export function issueComposerDraftAtom(
+  environmentId: EnvironmentId,
+  issueUrl: string,
+  purpose: IssueComposerPurpose,
+) {
+  return issueCommentDraftAtom(
+    environmentId,
+    purpose === "thread" ? `${issueUrl}#thread` : issueUrl,
+  );
+}
+
 /**
  * The comment box at the foot of an issue, in the thread composer's chrome: one row that grows
  * with the draft, dictation, and a round send button. With audiences, the editor gets its own two
@@ -52,6 +67,9 @@ export function IssueCommentComposer(props: {
   readonly issueUrl: string;
   readonly label: string;
   readonly blocked: string | null;
+  readonly purpose: IssueComposerPurpose;
+  /** A row above the composer, such as what sending does. */
+  readonly header?: ReactNode;
   /** Each comment is an internal note unless the viewer picks a reply to the customer. */
   readonly audiences: boolean;
   readonly bottomInset: number;
@@ -64,7 +82,9 @@ export function IssueCommentComposer(props: {
   const m = useMessages();
   const gt = useGT();
   const registry = useContext(RegistryContext);
-  const draftAtom = issueCommentDraftAtom(props.environmentId, props.issueUrl);
+  const thread = props.purpose === "thread";
+  const draftAtom = issueComposerDraftAtom(props.environmentId, props.issueUrl, props.purpose);
+  const placeholder = thread ? gt`Describe what to do` : gt`Leave a comment`;
   const { audience, body: draft, posting } = useAtomValue(draftAtom);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const changeDraft = (body: string) => editIssueCommentDraft(registry, draftAtom, { body });
@@ -128,7 +148,15 @@ export function IssueCommentComposer(props: {
   const sendButton = (
     <ComposerActionButton
       size={chrome.controlSize}
-      accessibilityLabel={posting ? gt`Posting comment` : gt`Post comment`}
+      accessibilityLabel={
+        thread
+          ? posting
+            ? gt`Starting thread`
+            : gt`Start thread`
+          : posting
+            ? gt`Posting comment`
+            : gt`Post comment`
+      }
       icon="arrow.up"
       variant="primary"
       disabled={!canSend}
@@ -146,7 +174,7 @@ export function IssueCommentComposer(props: {
         if (!locked) changeDraft(text);
       }}
       onSelectionChange={setSelection}
-      placeholder={gt`Leave a comment`}
+      placeholder={placeholder}
       onFocus={() => {
         setFocused(true);
         props.onFocusChange(true);
@@ -156,7 +184,11 @@ export function IssueCommentComposer(props: {
         props.onFocusChange(false);
       }}
       onSubmit={() => void send()}
-      submitTitle={gt({ context: "verb, posts the comment" })`Comment`}
+      submitTitle={
+        thread
+          ? gt({ context: "verb, starts the thread" })`Start`
+          : gt({ context: "verb, posts the comment" })`Comment`
+      }
       {...(props.audiences
         ? {
             singleLineCentered: false,
@@ -264,6 +296,7 @@ export function IssueCommentComposer(props: {
         pointerEvents="none"
       />
       <View className="w-full self-center" style={{ maxWidth: props.contentMaxWidth }}>
+        {props.header}
         {dictationLevelFloats ? (
           <View pointerEvents="none" className="absolute inset-x-0 bottom-full z-10 pb-2">
             <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
@@ -329,7 +362,7 @@ export function IssueCommentComposer(props: {
                     {/* TalkBack orders siblings by position; outside this row the editor reads after Send. */}
                     <Animated.View
                       accessible={dictationCoversDraft || undefined}
-                      accessibilityLabel={dictationCoversDraft ? gt`Leave a comment` : undefined}
+                      accessibilityLabel={dictationCoversDraft ? placeholder : undefined}
                       style={compactEditor.editorStyle}
                     >
                       {coverableEditor}

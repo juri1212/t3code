@@ -8,6 +8,7 @@ import {
   type ProjectId,
   type ProviderInteractionMode,
   type RuntimeMode,
+  type ThreadLaunchIssue,
 } from "@t3tools/contracts";
 import {
   deriveThreadTitleSeed,
@@ -40,6 +41,8 @@ export interface ProjectThreadStartTurnSpec {
   readonly startFromOrigin: boolean;
   /** Tracked repositories a new worktree takes, by path; absent leaves the choice to the server. */
   readonly worktreeRepositories?: ReadonlyArray<string>;
+  /** The issue the new thread starts linked to. */
+  readonly issue?: ThreadLaunchIssue;
 }
 
 export function buildProjectThreadStartTurnInput(
@@ -76,6 +79,7 @@ export function buildProjectThreadStartTurnInput(
         branch: spec.branch,
         worktreePath: isWorktree ? null : spec.worktreePath,
         createdAt: spec.createdAt,
+        ...(spec.issue === undefined ? {} : { issue: spec.issue }),
       },
       ...(isWorktree
         ? {

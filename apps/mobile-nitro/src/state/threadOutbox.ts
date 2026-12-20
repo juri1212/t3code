@@ -21,6 +21,7 @@ import {
   ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
+  ThreadLaunchIssue,
 } from "@t3tools/contracts";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
 import * as Cause from "effect/Cause";
@@ -83,6 +84,8 @@ const QueuedNewChat = Schema.Struct({
   pullRequestReference: Schema.optional(Schema.String),
   /** Context chips the first message carries, such as the pull request it is about. */
   context: Schema.optional(OrchestrationMessageContext),
+  /** The issue the thread starts linked to. */
+  issue: Schema.optional(ThreadLaunchIssue),
   createdAt: Schema.String,
   /** Why the server refused it; it then waits for Retry or Delete. */
   failure: Schema.optional(Schema.String),
@@ -392,6 +395,7 @@ async function deliver(chat: QueuedNewChat) {
               branch: workspace.branch,
               worktreePath: workspace.worktreePath,
               createdAt: chat.createdAt,
+              ...(chat.issue === undefined ? {} : { issue: chat.issue }),
             },
             ...(isWorktree
               ? {

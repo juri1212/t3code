@@ -4830,6 +4830,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 stack: null,
               },
             ],
+      ...(command.issue === undefined
+        ? {}
+        : {
+            issues: [
+              {
+                ...command.issue,
+                host: command.issue.host.trim().toLowerCase(),
+                scope: command.issue.scope.trim(),
+                key: command.issue.key.trim(),
+                source: "manual",
+                linkedAt: DateTime.formatIso(now),
+              },
+            ],
+          }),
       ...(command.linkOrigin === undefined ? {} : { linkOrigin: command.linkOrigin }),
       // Only stamped work names a remote parent, so a client cannot claim one.
       ...(command.linkOrigin === undefined || command.delegatedFrom === undefined

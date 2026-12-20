@@ -23475,5 +23475,9 @@
   "d474542c17ada902": "Add override",
   "8077d6efcae6cf94": "Loading issues",
   "cd87cdd348f8dc82": "Could not load issues",
-  "8d152cc8a5489b5d": "Value"
+  "8d152cc8a5489b5d": "Value",
+  "f5c2a5f515cb3b99": "Could not open a thread for this issue",
+  "ab2a7b7700e6a0ea": "Work on issue",
+  "c588537ed6d1bb4d": ["Start a thread on ", ["issue"], " with the issue beside it"],
+  "8bafd6b009d13cd2": "Work on issue"
 }

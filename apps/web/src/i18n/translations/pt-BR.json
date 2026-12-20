@@ -23792,5 +23792,9 @@
   "d474542c17ada902": "Adicionar substituição",
   "8077d6efcae6cf94": "Carregando issues",
   "cd87cdd348f8dc82": "Não foi possível carregar as issues",
-  "8d152cc8a5489b5d": "Valor"
+  "8d152cc8a5489b5d": "Valor",
+  "f5c2a5f515cb3b99": "Não foi possível abrir uma thread para esta issue",
+  "ab2a7b7700e6a0ea": "Trabalhar na issue",
+  "c588537ed6d1bb4d": ["Iniciar uma thread sobre ", ["issue"], " com a issue ao lado"],
+  "8bafd6b009d13cd2": "Trabalhar na issue"
 }

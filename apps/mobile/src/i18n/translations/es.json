@@ -14578,5 +14578,12 @@
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
   "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
-  "69b9a667f6add019": ["Referencia en ", ["source"]]
+  "69b9a667f6add019": ["Referencia en ", ["source"]],
+  "ab2a7b7700e6a0ea": "Trabajar en la issue",
+  "69aaaf13a4a09242": "Describe qué hay que hacer",
+  "519945d3dfc4e647": "Iniciando hilo",
+  "9271f6464e102e5a": "Iniciar hilo",
+  "b72deb91ecb01550": "Iniciar",
+  "54c19b5405d11bd4": "No se pudo iniciar el hilo",
+  "f16ae56664e75c6d": "Escribir un comentario en su lugar"
 }

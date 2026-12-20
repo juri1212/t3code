@@ -14341,5 +14341,12 @@
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
   "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
-  "69b9a667f6add019": ["Reference in ", ["source"]]
+  "69b9a667f6add019": ["Reference in ", ["source"]],
+  "ab2a7b7700e6a0ea": "Work on issue",
+  "69aaaf13a4a09242": "Describe what to do",
+  "519945d3dfc4e647": "Starting thread",
+  "9271f6464e102e5a": "Start thread",
+  "b72deb91ecb01550": "Start",
+  "54c19b5405d11bd4": "Couldn't start the thread",
+  "f16ae56664e75c6d": "Write a comment instead"
 }
