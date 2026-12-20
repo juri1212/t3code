@@ -1,5 +1,5 @@
 import { msg } from "gt-i18n";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { LiquidGlassView } from "nitro-ui-glass";
 import { Text, TextInput, type TextInputRef, View } from "nitro-ui-renderer";
@@ -198,14 +198,18 @@ export function CommentComposer(props: {
   readonly placeholder: string;
   /** Defaults to the bottom safe area. */
   readonly bottomInset?: number;
+  /** The text the field opens with. */
+  readonly initialText?: string;
+  /** A row above the field, such as what sending does. */
+  readonly header?: ReactNode;
   readonly onSend: (body: string) => Promise<string | null>;
 }) {
   const theme = useTheme();
   const sides = useSafeArea("left", "right");
   const bottomInset = useBottomInset();
   const input = useRef<TextInputRef>(null);
-  const draftRef = useRef("");
-  const [draft, setDraft] = useState("");
+  const draftRef = useRef(props.initialText ?? "");
+  const [draft, setDraft] = useState(props.initialText ?? "");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canSend = draft.trim() !== "" && !sending;
@@ -239,6 +243,7 @@ export function CommentComposer(props: {
         gap: 6,
       }}
     >
+      {props.header}
       {error === null ? null : (
         <Text
           fontSize={13}

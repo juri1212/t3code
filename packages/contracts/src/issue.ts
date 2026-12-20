@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
@@ -594,6 +595,10 @@ export const ThreadIssueLink = Schema.Struct({
   title: TrimmedNonEmptyString,
 });
 export type ThreadIssueLink = typeof ThreadIssueLink.Type;
+
+/** The issue a new thread starts linked to; the server stamps the link's source and time. */
+export const ThreadLaunchIssue = ThreadIssueLink.mapFields(Struct.omit(["source", "linkedAt"]));
+export type ThreadLaunchIssue = typeof ThreadLaunchIssue.Type;
 
 /** Issue keys are numbers or case-insensitive like ENG-7, and older links may store either case. */
 export function threadIssueKeyOf(key: ThreadIssueKey): string {

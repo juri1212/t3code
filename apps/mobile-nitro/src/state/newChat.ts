@@ -14,6 +14,7 @@ import {
   type ScopedThreadRef,
   type ServerConfig,
   ThreadId,
+  type ThreadLaunchIssue,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
@@ -332,6 +333,8 @@ export async function startNewChat(input: {
   readonly isGitRepo: boolean | null;
   /** A non-Git project folder whose tracked Git repositories can still get a worktree. */
   readonly tracksGitRepositories: boolean;
+  /** The issue the thread starts linked to. */
+  readonly issue?: ThreadLaunchIssue | undefined;
 }): Promise<
   | { readonly failure: string; readonly discardDraft?: boolean }
   | { readonly failure: null; readonly queued: boolean }
@@ -400,6 +403,7 @@ export async function startNewChat(input: {
     ...(workspaceMode === "worktree" && draft.repositories !== null
       ? { repositories: draft.repositories }
       : {}),
+    ...(input.issue === undefined ? {} : { issue: input.issue }),
     createdAt: new Date().toISOString(),
   }).catch((error: unknown) => {
     chips.restore();

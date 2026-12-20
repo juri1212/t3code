@@ -23616,5 +23616,9 @@
   "d474542c17ada902": "Lägg till åsidosättning",
   "8077d6efcae6cf94": "Läser in ärenden",
   "cd87cdd348f8dc82": "Kunde inte läsa in ärenden",
-  "8d152cc8a5489b5d": "Värde"
+  "8d152cc8a5489b5d": "Värde",
+  "f5c2a5f515cb3b99": "Kunde inte öppna en tråd för det här ärendet",
+  "ab2a7b7700e6a0ea": "Arbeta med ärendet",
+  "c588537ed6d1bb4d": ["Starta en tråd om ", ["issue"], " med ärendet bredvid"],
+  "8bafd6b009d13cd2": "Arbeta med ärendet"
 }

@@ -14427,5 +14427,12 @@
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
   "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
-  "69b9a667f6add019": ["Referens i ", ["source"]]
+  "69b9a667f6add019": ["Referens i ", ["source"]],
+  "ab2a7b7700e6a0ea": "Arbeta med ärendet",
+  "69aaaf13a4a09242": "Beskriv vad som ska göras",
+  "519945d3dfc4e647": "Startar tråd",
+  "9271f6464e102e5a": "Starta tråd",
+  "b72deb91ecb01550": "Starta",
+  "54c19b5405d11bd4": "Kunde inte starta tråden",
+  "f16ae56664e75c6d": "Skriv en kommentar i stället"
 }

@@ -15694,5 +15694,12 @@
   "35191466396e93e0": ["+", ["percent"], "% teraz"],
   "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
   "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
-  "69b9a667f6add019": ["Odwołanie w ", ["source"]]
+  "69b9a667f6add019": ["Odwołanie w ", ["source"]],
+  "ab2a7b7700e6a0ea": "Pracuj nad zgłoszeniem",
+  "69aaaf13a4a09242": "Opisz, co trzeba zrobić",
+  "519945d3dfc4e647": "Rozpoczynanie wątku",
+  "9271f6464e102e5a": "Rozpocznij wątek",
+  "b72deb91ecb01550": "Rozpocznij",
+  "54c19b5405d11bd4": "Nie udało się rozpocząć wątku",
+  "f16ae56664e75c6d": "Zamiast tego napisz komentarz"
 }

@@ -14615,5 +14615,12 @@
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
   "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
-  "69b9a667f6add019": ["Referenz in ", ["source"]]
+  "69b9a667f6add019": ["Referenz in ", ["source"]],
+  "ab2a7b7700e6a0ea": "An Issue arbeiten",
+  "69aaaf13a4a09242": "Beschreibe, was zu tun ist",
+  "519945d3dfc4e647": "Thread wird gestartet",
+  "9271f6464e102e5a": "Thread starten",
+  "b72deb91ecb01550": "Starten",
+  "54c19b5405d11bd4": "Der Thread konnte nicht gestartet werden",
+  "f16ae56664e75c6d": "Stattdessen einen Kommentar schreiben"
 }

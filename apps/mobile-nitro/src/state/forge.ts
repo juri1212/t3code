@@ -315,6 +315,7 @@ export interface ForgeEnvironment {
   readonly pullRequestChecks: boolean;
   readonly issues: boolean;
   readonly issueLinkedThreads: boolean;
+  readonly issueThreadLaunch: boolean;
 }
 
 let lastForgeEnvironments: ReadonlyArray<ForgeEnvironment> = [];
@@ -334,7 +335,8 @@ function sameForgeEnvironments(
       left.pullRequests !== right.pullRequests ||
       left.pullRequestChecks !== right.pullRequestChecks ||
       left.issues !== right.issues ||
-      left.issueLinkedThreads !== right.issueLinkedThreads
+      left.issueLinkedThreads !== right.issueLinkedThreads ||
+      left.issueThreadLaunch !== right.issueThreadLaunch
     ) {
       return false;
     }
@@ -360,6 +362,7 @@ export const forgeEnvironmentsAtom = Atom.make((get): ReadonlyArray<ForgeEnviron
         pullRequestChecks: capabilities?.pullRequestChecks === true,
         issues: capabilities?.issues === true,
         issueLinkedThreads: capabilities?.issueLinkedThreads === true,
+        issueThreadLaunch: capabilities?.issueThreadLaunch === true,
       };
     })
     .toSorted((left, right) => left.environmentId.localeCompare(right.environmentId));

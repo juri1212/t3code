@@ -23854,5 +23854,9 @@
   "d474542c17ada902": "Überschreibung hinzufügen",
   "8077d6efcae6cf94": "Issues werden geladen",
   "cd87cdd348f8dc82": "Issues konnten nicht geladen werden",
-  "8d152cc8a5489b5d": "Wert"
+  "8d152cc8a5489b5d": "Wert",
+  "f5c2a5f515cb3b99": "Für dieses Issue konnte kein Thread geöffnet werden",
+  "ab2a7b7700e6a0ea": "An Issue arbeiten",
+  "c588537ed6d1bb4d": ["Thread zu ", ["issue"], " starten, das Issue bleibt daneben offen"],
+  "8bafd6b009d13cd2": "An Issue arbeiten"
 }

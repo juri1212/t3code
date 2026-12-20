@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import {
   CommandId,
+  IssueTrackerKind,
   MessageId,
   ProjectId,
   ProviderDriverKind,
@@ -263,8 +264,19 @@ it.live("bounds concurrent first launches to one thread per command and replays 
           number: 42,
           url: "https://github.com/acme/app/pull/42",
         };
+        const issue = {
+          tracker: IssueTrackerKind.make("github"),
+          host: "GitHub.com",
+          scope: "acme/app",
+          key: "7",
+          projectId,
+          url: "https://github.com/acme/app/issues/7",
+          displayKey: "#7",
+          title: "Crash on launch",
+        };
         const request = {
           reviewPullRequest,
+          issue,
           ...launchInput({
             command: "command:launch:concurrent",
             message: "Race me",
@@ -306,6 +318,14 @@ it.live("bounds concurrent first launches to one thread per command and replays 
             linkedAt: DateTime.formatIso(projection.thread.createdAt),
             snapshot: null,
             stack: null,
+          },
+        ]);
+        assert.deepEqual(projection.thread.issues, [
+          {
+            ...issue,
+            host: "github.com",
+            source: "manual",
+            linkedAt: DateTime.formatIso(projection.thread.createdAt),
           },
         ]);
         assert.equal(projection.messages.length, 1);

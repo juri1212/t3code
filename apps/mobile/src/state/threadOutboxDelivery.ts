@@ -1255,6 +1255,7 @@ export function createThreadOutboxDelivery(): {
           ...(workspace.repositories === undefined
             ? {}
             : { worktreeRepositories: workspace.repositories }),
+          ...(creation.issue === undefined ? {} : { issue: creation.issue }),
         },
         m,
       ),

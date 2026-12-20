@@ -1,19 +1,30 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { issueEventSentence } from "@t3tools/client-runtime/issue-presentation";
+import {
+  canStartIssueThread,
+  issueThreadPrompt,
+  threadLaunchIssue,
+} from "@t3tools/client-runtime/issue-threads";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
+import {
+  createIssueCommentPager,
+  editIssueCommentDraft,
+} from "@t3tools/client-runtime/state/issues";
+import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
 import { workflowRunsAboutIssue } from "@t3tools/client-runtime/workflows";
-import type {
-  IssueComment,
-  IssueCommentAudience,
-  IssueEvent,
-  IssueEventReference,
-  IssueLinkedPullRequest,
-  IssueReaction,
-  IssueState,
-  IssueSummary,
+import {
+  AuthOrchestrationOperateScope,
+  type IssueComment,
+  type IssueCommentAudience,
+  type IssueEvent,
+  type IssueEventReference,
+  type IssueLinkedPullRequest,
+  type IssueReaction,
+  type IssueState,
+  type IssueSummary,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react-native";
@@ -29,6 +40,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
+import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Menu } from "../../components/ui/Menu";
 import { RefreshControl } from "../../components/ui/RefreshControl";
@@ -46,6 +58,8 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { issueEnvironment, refreshIssueLists } from "../../state/issues";
 import { useEnvironmentQuery } from "../../state/query";
+import { useEnvironmentScope } from "../../state/session";
+import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
 import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { usePullToRefresh } from "../../state/use-pull-to-refresh";
@@ -62,7 +76,7 @@ import { ReactionPills } from "../pull-requests/PullRequestReactions";
 import { PullRequestSectionHeading } from "../pull-requests/PullRequestSectionHeading";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { usePullRequestConnected } from "../pull-requests/usePullRequestConnected";
-import { IssueCommentComposer } from "./IssueCommentComposer";
+import { IssueCommentComposer, issueComposerDraftAtom } from "./IssueCommentComposer";
 import { issueIdentity, issueParamsKey, issueTarget, type IssueParams } from "./issueParams";
 import {
   IssueLabelPill,
@@ -70,6 +84,7 @@ import {
   issueStatus,
   useIssueAccess,
 } from "./issuePresentation";
+import { useIssueThreadLaunch } from "./useIssueThreadLaunch";
 
 type IssueAccess = NonNullable<ReturnType<typeof useIssueAccess>>;
 
@@ -552,6 +567,17 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [olderCommentsError, setOlderCommentsError] = useState<string | null>(null);
   const [composerHeight, setComposerHeight] = useState(0);
+  const [writingThread, setWritingThread] = useState(false);
+  const linksOnLaunch =
+    useEnvironmentServerConfig(target.environmentId)?.environment.capabilities.issueThreadLaunch ===
+    true;
+  const canOperate = useEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope);
+  const canStartThread =
+    detail !== undefined &&
+    detail !== null &&
+    canStartIssueThread({ linksOnLaunch, writable: detail.writable, canOperate });
+  const threadLaunch = useIssueThreadLaunch(params);
+  const openThread = useOpenThread();
 
   const timeline = detail
     ? [
@@ -598,8 +624,37 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
       : Promise.resolve(false);
   const moveTo = (state: string) =>
     void run("state", () => setState({ ...target, input: { ...target.input, state } }));
+  const startWritingThread = () => {
+    if (!detail) return;
+    const draftAtom = issueComposerDraftAtom(target.environmentId, detail.url, "thread");
+    if (registry.get(draftAtom).body.trim() === "") {
+      editIssueCommentDraft(registry, draftAtom, { body: issueThreadPrompt(detail) });
+    }
+    setWritingThread(true);
+  };
+  const submitThread = async (body: string) => {
+    if (!detail) return false;
+    if (threadLaunch.build === null) {
+      Dialog.alert(gt`Couldn't start the thread`, gt`Still reading the project's branches.`);
+      return false;
+    }
+    const message = threadLaunch.build(body, threadLaunchIssue(target.input, detail));
+    const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
+    if (AsyncResult.isFailure(queued)) {
+      Dialog.alert(
+        gt`Couldn't start the thread`,
+        errorDisplayMessage(squashAtomCommandFailure(queued), m) ??
+          gt`The task could not be saved to the outbox.`,
+      );
+      return false;
+    }
+    setWritingThread(false);
+    openThread({ environmentId: message.environmentId, threadId: message.threadId });
+    return true;
+  };
 
-  const showComposer = detail?.capabilities.comment === true;
+  const threadComposer = writingThread && canStartThread;
+  const showComposer = threadComposer || detail?.capabilities.comment === true;
   const commentBlocked =
     access?.comment === true ? null : (access?.blocked ?? gt`You cannot comment here.`);
   const contentMaxWidth =
@@ -624,6 +679,17 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
           title={issue?.displayKey ?? params.issueKey}
           subtitle={connected ? params.scope : gt`${{ scope: params.scope }} · Offline`}
           onBack={layout.usesSplitView ? undefined : returnToList}
+          actions={
+            canStartThread && !threadComposer
+              ? [
+                  {
+                    accessibilityLabel: gt`Work on issue`,
+                    icon: "plus.bubble",
+                    onPress: startWritingThread,
+                  },
+                ]
+              : undefined
+          }
           menus={[
             {
               title: gt`Issue actions`,
@@ -819,15 +885,36 @@ function IssueRoute({ params }: { readonly params: IssueParams }) {
                 }}
               >
                 <IssueCommentComposer
-                  ownerKey={`issue-comment:${issueParamsKey(params)}`}
+                  key={threadComposer ? "thread" : "comment"}
+                  ownerKey={`issue-${threadComposer ? "thread" : "comment"}:${issueParamsKey(params)}`}
                   environmentId={target.environmentId}
                   issueUrl={detail.url}
                   label={issue?.displayKey ?? params.issueKey}
-                  blocked={commentBlocked}
-                  audiences={detail.commentAudiences === true}
+                  blocked={threadComposer ? null : commentBlocked}
+                  purpose={threadComposer ? "thread" : "comment"}
+                  header={
+                    threadComposer ? (
+                      <View className="mb-2 flex-row">
+                        <Chip
+                          size="small"
+                          glass
+                          icon="plus.bubble"
+                          trailingIcon="xmark"
+                          label={
+                            threadLaunch.project === null
+                              ? gt`New thread`
+                              : gt`New thread in ${{ project: threadLaunch.project.title }}`
+                          }
+                          accessibilityLabel={gt`Write a comment instead`}
+                          onPress={() => setWritingThread(false)}
+                        />
+                      </View>
+                    ) : undefined
+                  }
+                  audiences={!threadComposer && detail.commentAudiences === true}
                   bottomInset={composerBottomInset}
                   contentMaxWidth={contentMaxWidth}
-                  onSubmit={submitComment}
+                  onSubmit={threadComposer ? submitThread : submitComment}
                   onHeightChange={setComposerHeight}
                   onFocusChange={setComposerFocused}
                 />

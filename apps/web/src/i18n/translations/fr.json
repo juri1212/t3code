@@ -23891,5 +23891,9 @@
   "d474542c17ada902": "Ajouter un remplacement",
   "8077d6efcae6cf94": "Chargement des tickets",
   "cd87cdd348f8dc82": "Impossible de charger les tickets",
-  "8d152cc8a5489b5d": "Valeur"
+  "8d152cc8a5489b5d": "Valeur",
+  "f5c2a5f515cb3b99": "Impossible d’ouvrir un fil pour ce ticket",
+  "ab2a7b7700e6a0ea": "Travailler sur le ticket",
+  "c588537ed6d1bb4d": ["Démarrer un fil sur ", ["issue"], " avec le ticket à côté"],
+  "8bafd6b009d13cd2": "Travailler sur le ticket"
 }

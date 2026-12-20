@@ -1,16 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
+import { canStartIssueThread } from "@t3tools/client-runtime/issue-threads";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
 import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { workflowRunsAboutIssue } from "@t3tools/client-runtime/workflows";
-import type {
-  IssueActor,
-  IssueComment,
-  IssueDetail,
-  IssueEvent,
-  IssueEventReference,
-  IssueReaction,
-  IssueState,
+import {
+  AuthOrchestrationOperateScope,
+  type IssueActor,
+  type IssueComment,
+  type IssueDetail,
+  type IssueEvent,
+  type IssueEventReference,
+  type IssueReaction,
+  type IssueState,
 } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg, plural, part } from "gt-i18n";
@@ -34,6 +36,7 @@ import {
   issues,
 } from "../../state/forge.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { useEnvironmentScope } from "../../state/server.ts";
 import { environmentProjects } from "../../state/threads.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { KeyboardInset } from "../../ui/KeyboardInset.tsx";
@@ -58,6 +61,7 @@ import {
   useIssueConnected,
 } from "./issueAccess.ts";
 import { issueStatus, issueTimeline } from "./issuePresentation.ts";
+import { IssueThreadComposer } from "./IssueThreadComposer.tsx";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout.tsx";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
@@ -763,6 +767,15 @@ function IssueRoute(props: { readonly params: IssueParams }) {
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [olderCommentsError, setOlderCommentsError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [writingThread, setWritingThread] = useState(false);
+  const linksOnLaunch =
+    useAtomValue(forgeEnvironmentsAtom).find(
+      (environment) => environment.environmentId === params.environmentId,
+    )?.issueThreadLaunch === true;
+  const canOperate = useEnvironmentScope(params.environmentId, AuthOrchestrationOperateScope);
+  const canStartThread =
+    detail !== null &&
+    canStartIssueThread({ linksOnLaunch, writable: detail.writable, canOperate });
 
   const moveTo = (state: string) => {
     if (busy !== null) return;
@@ -993,7 +1006,8 @@ function IssueRoute(props: { readonly params: IssueParams }) {
     else split.showInspector();
   };
 
-  const showComposer = detail?.capabilities.comment === true;
+  const threadComposer = writingThread && canStartThread;
+  const showComposer = threadComposer || detail?.capabilities.comment === true;
   const list = (
     <List
       dataSource={rows}
@@ -1019,35 +1033,46 @@ function IssueRoute(props: { readonly params: IssueParams }) {
             text: detail?.displayKey ?? params.issueKey,
             subtitle: connected ? params.scope : m(msg`${{ scope: params.scope }} · Offline`),
           }}
-          {...(canUseInspector && detail !== null
-            ? {
-                actions: {
-                  items: [
-                    {
-                      id: "details",
-                      title: m(msg("Issue details")),
-                      systemImage: "info.circle",
-                    },
-                  ],
-                  onSelect: toggleDetailsInspector,
-                },
-              }
-            : {})}
+          actions={{
+            items: [
+              ...(canStartThread && !threadComposer
+                ? [{ id: "work", title: m(msg("Work on issue")), systemImage: "plus.bubble" }]
+                : []),
+              ...(canUseInspector && detail !== null
+                ? [{ id: "details", title: m(msg("Issue details")), systemImage: "info.circle" }]
+                : []),
+            ],
+            onSelect: (id) => {
+              if (id === "work") setWritingThread(true);
+              else toggleDetailsInspector();
+            },
+          }}
           menu={{ title: m(msg("Issue actions")), items: menuItems }}
         />
         {showComposer ? (
           // Native keyboard avoidance: the composer (last child) rides the keyboard.
           <KeyboardInset layout={{ flex: 1 }}>
             {list}
-            <CommentComposer
-              placeholder={
-                access?.comment === true
-                  ? m(msg("Leave a comment"))
-                  : (access?.blocked ?? m(msg("You cannot comment here.")))
-              }
-              bottomInset={bottomInset}
-              onSend={sendComment}
-            />
+            {threadComposer ? (
+              <IssueThreadComposer
+                key="thread"
+                params={params}
+                detail={detail}
+                bottomInset={bottomInset}
+                onClose={() => setWritingThread(false)}
+              />
+            ) : (
+              <CommentComposer
+                key="comment"
+                placeholder={
+                  access?.comment === true
+                    ? m(msg("Leave a comment"))
+                    : (access?.blocked ?? m(msg("You cannot comment here.")))
+                }
+                bottomInset={bottomInset}
+                onSend={sendComment}
+              />
+            )}
           </KeyboardInset>
         ) : (
           list

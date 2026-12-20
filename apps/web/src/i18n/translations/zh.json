@@ -22139,5 +22139,9 @@
   "d474542c17ada902": "添加覆盖",
   "8077d6efcae6cf94": "正在加载 issues",
   "cd87cdd348f8dc82": "无法加载 issues",
-  "8d152cc8a5489b5d": "值"
+  "8d152cc8a5489b5d": "值",
+  "f5c2a5f515cb3b99": "无法为此 issue 打开会话",
+  "ab2a7b7700e6a0ea": "处理此 issue",
+  "c588537ed6d1bb4d": ["为 ", ["issue"], " 新建会话，并在旁边显示该 issue"],
+  "8bafd6b009d13cd2": "处理此 issue"
 }

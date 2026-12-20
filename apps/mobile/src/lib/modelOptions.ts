@@ -19,6 +19,7 @@ import {
   resolveReportedProviderEnabled,
 } from "@t3tools/contracts";
 import { normalizeSelectionOptions } from "@t3tools/shared/model";
+import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
@@ -304,6 +305,58 @@ export function resolveNewTaskModelSelection(input: {
     input.modelOptions.find((option) => !option.isUnavailable)?.selection ??
     null
   );
+}
+
+/** The models a new task picks from, with the project default and last pick that still apply. */
+export function newTaskModelOptions(input: {
+  readonly config: T3ServerConfig | null | undefined;
+  readonly projectId: ProjectId | null;
+  readonly draftSelection: ModelSelection | null;
+  readonly projectDefaultSelection: ModelSelection | null;
+  readonly stickySelection: ModelSelection | null;
+}) {
+  const { config, projectId, draftSelection } = input;
+  const projectDefaultSelection = resolveDefaultableModelSelection(
+    config,
+    input.projectDefaultSelection,
+    projectId,
+  );
+  const stickySelection = resolveDefaultableModelSelection(
+    config,
+    input.stickySelection,
+    projectId,
+  );
+  const modelOptions = buildModelOptions(
+    config,
+    draftSelection ?? projectDefaultSelection ?? stickySelection,
+    undefined,
+    projectId,
+  );
+  return {
+    config,
+    projectId,
+    draftSelection,
+    projectDefaultSelection,
+    stickySelection,
+    modelOptions,
+  };
+}
+
+/**
+ * A new task's model: the draft's pick, else the project's default, else the last pick,
+ * swapped for the fallback while its usage limit is spent.
+ */
+export function resolveNewTaskModel(options: ReturnType<typeof newTaskModelOptions>, now: number) {
+  const { config, projectId, draftSelection, projectDefaultSelection, stickySelection } = options;
+  return resolveNewThreadModelSelection({
+    defaultSelection: resolveNewTaskModelSelection(options),
+    explicitSelection: draftSelection ?? (projectDefaultSelection ? null : stickySelection),
+    fallbackSelection: config?.settings.fallbackModelSelection ?? null,
+    providers: config?.providers ?? [],
+    ...(config ? { settings: config.settings } : {}),
+    projectId,
+    now,
+  }).selection;
 }
 
 /** The thread's model, or the first usable one when its unstarted seed's agent can't run. */
