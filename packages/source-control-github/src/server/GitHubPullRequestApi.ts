@@ -37,6 +37,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { PositiveInt, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
+  involvementPicks,
   resolvePullRequestAuthorFilter,
   PullRequestMergeMethod,
   type PullRequestAction,
@@ -46,8 +47,9 @@ import {
   type PullRequestComment,
   type PullRequestCommit,
   type PullRequestFileViewed,
-  type PullRequestInvolvement,
+  type PullRequestInvolvementPick,
   type PullRequestListFilters,
+  type PullRequestListInvolvement,
   type PullRequestListState,
   type PullRequestMergeCapabilities,
   type PullRequestOmittedFileStat,
@@ -68,6 +70,7 @@ import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubPullRequestEvents from "./gitHubPullRequestEvents.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubGraphQlClient from "./gitHubGraphQlClient.ts";
+import { involvementSearch, type GitHubSearchType } from "./gitHubInvolvementSearch.ts";
 import * as GitHubPullRequestLists from "./gitHubPullRequestLists.ts";
 import {
   PullRequestBatchesGraphQLGroup,
@@ -672,7 +675,7 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly repository: string;
       readonly host: string;
       readonly state: PullRequestListState;
-      readonly involvement: PullRequestInvolvement;
+      readonly involvement: PullRequestListInvolvement;
       readonly viewer: string;
       readonly limit: number;
       readonly query?: string | undefined;
@@ -687,7 +690,7 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly host: string;
       readonly repositories: ReadonlyArray<string>;
       readonly state: PullRequestListState;
-      readonly involvement: PullRequestInvolvement;
+      readonly involvement: PullRequestListInvolvement;
       readonly viewer: string;
       readonly limit: number;
       readonly query?: string | undefined;
@@ -1199,51 +1202,65 @@ function matchesUnsortedListing(
   item: GitHubPullRequestListItem,
   input: {
     readonly state: PullRequestListState;
-    readonly involvement: PullRequestInvolvement;
+    readonly involvement: PullRequestListInvolvement;
     readonly viewer: string;
     readonly filters?: PullRequestListFilters | undefined;
   },
 ): boolean {
   const matchesState = input.state === "all" || item.state === input.state;
-  const viewer = input.viewer.toLowerCase();
-  const matchesInvolvement =
-    input.involvement === "all" ||
-    (input.involvement === "authored"
-      ? item.author?.login.toLowerCase() === viewer
-      : item.hasTeamReviewRequest ||
-        item.reviewRequestLogins.some((login) => login.toLowerCase() === viewer));
+  const isViewer = (login: string) => login.toLowerCase() === input.viewer.toLowerCase();
+  const matches: Record<PullRequestInvolvementPick, () => boolean> = {
+    authored: () => item.author !== null && isViewer(item.author.login),
+    assigned: () => item.assigneeLogins?.some(isViewer) ?? false,
+    reviewing: () => item.hasTeamReviewRequest || item.reviewRequestLogins.some(isViewer),
+  };
+  const picks = involvementPicks(input.involvement);
+  const matchesInvolvement = picks.length === 0 || picks.some((pick) => matches[pick]());
   return matchesState && matchesInvolvement && matchesFilters(item, input.filters, input.viewer);
 }
 
 const SEARCH_REPOSITORY = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
+const INVOLVEMENT_QUALIFIER: Record<PullRequestInvolvementPick, string> = {
+  reviewing: "review-requested",
+  authored: "author",
+  assigned: "assignee",
+};
+
 /** Unquoted repo: values must not inject qualifiers. */
 function searchQuery(input: {
   readonly repositories: ReadonlyArray<string>;
   readonly state: PullRequestListState;
-  readonly involvement: PullRequestInvolvement;
+  readonly involvement: PullRequestListInvolvement;
   readonly viewer: string;
   readonly query?: string | undefined;
   readonly cursor?: Pick<ProviderListCursor, "updatedBefore"> | undefined;
   readonly filters?: PullRequestListFilters | undefined;
-}): string | null {
+}): { readonly q: string; readonly type: GitHubSearchType } | null {
   if (input.repositories.length === 0) return null;
   const repositories = input.repositories.map((repository) => repository.trim());
   if (!repositories.every((repository) => SEARCH_REPOSITORY.test(repository))) return null;
   const query = input.query?.trim() ?? "";
-  return [
+  const involvement = involvementSearch(
+    involvementPicks(input.involvement).map(
+      (pick) => `${INVOLVEMENT_QUALIFIER[pick]}:${input.viewer}`,
+    ),
+  );
+  const scopes = repositories.map((repository) => `repo:${repository}`);
+  const q = [
     "is:pr",
     ...(input.state === "open" ? ["is:open"] : []),
     ...(input.state === "closed" ? ["is:closed", "is:unmerged"] : []),
     ...(input.state === "merged" ? ["is:merged"] : []),
-    ...(input.involvement === "authored" ? [`author:${input.viewer}`] : []),
-    ...(input.involvement === "reviewing" ? [`review-requested:${input.viewer}`] : []),
+    ...involvement.terms,
     ...(query.length === 0 ? [] : [searchPhrase(query)]),
     ...(input.cursor === undefined ? [] : [`updated:<=${input.cursor.updatedBefore}`]),
     ...filterQualifiers(input.filters, input.viewer),
     "sort:updated-desc",
-    ...repositories.map((repository) => `repo:${repository}`),
+    // Between `repo:` qualifiers a space means OR to the plain search and AND to the advanced one.
+    ...(involvement.type === "ISSUE" ? scopes : [`(${scopes.join(" OR ")})`]),
   ].join(" ");
+  return { q, type: involvement.type };
 }
 
 const decodeRevisionRefs = Schema.decodeUnknownOption(
@@ -2387,6 +2404,8 @@ export const make = Effect.gen(function* () {
 
   const searchWithStacks = (list: {
     readonly q: string;
+    readonly type: GitHubSearchType;
+    readonly assignees: boolean;
     readonly first: number;
     readonly after: string | null;
     readonly brief: boolean;
@@ -2401,13 +2420,16 @@ export const make = Effect.gen(function* () {
    * next one's first row. Null when those differ or GitHub refuses a cursor.
    */
   const searchInSlices = Effect.fnUntraced(
-    function* ({ q, first }: { readonly q: string; readonly first: number }) {
+    function* ({
+      first,
+      ...list
+    }: Omit<Parameters<typeof searchWithStacks>[0], "after" | "brief">) {
       const slices = yield* Effect.forEach(
         Arr.range(0, Math.ceil(first / SEARCH_SLICE_ROWS) - 1),
         (index) => {
           const start = index * SEARCH_SLICE_ROWS;
           return searchWithStacks({
-            q,
+            ...list,
             first: Math.min(SEARCH_SLICE_ROWS + 1, first - start),
             after: start === 0 ? null : Base64.encode(`cursor:${start}`),
             brief: true,
@@ -2576,8 +2598,8 @@ export const make = Effect.gen(function* () {
     listPullRequests: Effect.fn("GitHubPullRequestApi.listPullRequests")(function* (input) {
       const fallbackMaxRows = Math.max(input.limit + 1, PULL_REQUEST_FALLBACK_MAX_ROWS);
       const { owner, name } = parseRepositorySelector(input.repository);
-      const query = searchQuery({ ...input, repositories: [input.repository] });
-      if (query === null) {
+      const search = searchQuery({ ...input, repositories: [input.repository] });
+      if (search === null) {
         return yield* new GitHubRepositorySelectorError({
           cwd: input.cwd,
           operation: "listPullRequests",
@@ -2592,6 +2614,7 @@ export const make = Effect.gen(function* () {
         endCursor: page.endCursor,
         pageInfo: { hasNextPage: page.endCursor !== null, endCursor: page.endCursor },
       });
+      const assignees = involvementPicks(input.involvement).includes("assigned");
       const stacks = input.host.toLowerCase() === "github.com";
       const legacy = yield* isLegacy(input.host);
       // Search cannot exclude numbers, so the rows already delivered at the boundary come back
@@ -2612,11 +2635,12 @@ export const make = Effect.gen(function* () {
           (after, rows) =>
             (continues
               ? (legacy ? client.PullRequestSearchLegacy : client.PullRequestSearch)({
-                  q: query,
+                  ...search,
                   first: pageRows(rows),
                   after,
                   stats: true,
                   brief: false,
+                  assignees,
                 }).pipe(Effect.map((result) => toPage(toPullRequestRows(result.search, legacy))))
               : (legacy ? client.PullRequestListLegacy : client.PullRequestList)({
                   owner,
@@ -2626,6 +2650,7 @@ export const make = Effect.gen(function* () {
                   after,
                   stats: true,
                   brief: false,
+                  assignees,
                 }).pipe(
                   Effect.map((result) =>
                     toPage(toPullRequestRows(result.repository?.pullRequests, legacy)),
@@ -2722,8 +2747,8 @@ export const make = Effect.gen(function* () {
     }),
 
     searchPullRequests: Effect.fn("GitHubPullRequestApi.searchPullRequests")(function* (input) {
-      const query = searchQuery(input);
-      if (query === null) {
+      const search = searchQuery(input);
+      if (search === null) {
         return yield* new GitHubRepositorySelectorError({
           cwd: input.cwd,
           operation: "searchPullRequests",
@@ -2739,6 +2764,7 @@ export const make = Effect.gen(function* () {
       const stacks = input.host.toLowerCase() === "github.com";
       const legacy = yield* isLegacy(input.host);
       const brief = input.brief === true;
+      const assignees = !brief && involvementPicks(input.involvement).includes("assigned");
       let endedShort = false;
       const wanted = Math.min(input.limit + 1, PULL_REQUEST_SEARCH_MAX_ROWS) + seenAt.size;
       const {
@@ -2752,7 +2778,7 @@ export const make = Effect.gen(function* () {
           ? Math.min(wanted, PULL_REQUEST_SEARCH_MAX_ROWS)
           : wanted,
         (after, rows) => {
-          const list = { q: query, first: pageRows(rows), after };
+          const list = { ...search, first: pageRows(rows), after, assignees };
           const whole = stacks
             ? searchWithStacks({ ...list, brief })
             : (legacy ? client.PullRequestSearchLegacy : client.PullRequestSearch)({

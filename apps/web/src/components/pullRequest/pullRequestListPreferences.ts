@@ -3,8 +3,8 @@ import * as Schema from "effect/Schema";
 
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  PullRequestInvolvement,
   PullRequestListFilters,
+  PullRequestListInvolvement,
   PullRequestListState,
 } from "@t3tools/contracts/pullRequest";
 
@@ -20,7 +20,7 @@ export const PullRequestListSort = Schema.Literals([
 export type PullRequestListSort = typeof PullRequestListSort.Type;
 
 export interface PullRequestListPreferences {
-  readonly involvement: PullRequestInvolvement;
+  readonly involvement: PullRequestListInvolvement;
   readonly state: PullRequestListState;
   readonly environmentId?: EnvironmentId | undefined;
   readonly projectId?: ProjectId | undefined;
@@ -50,7 +50,7 @@ const BoundedPreference = Schema.String.check(Schema.isMaxLength(TEXT_MAX));
 export const boundPullRequestFilterText = (value: string) => graphemePrefix(value, TEXT_MAX);
 
 export const PullRequestListPreferencesSchema = Schema.Struct({
-  involvement: PullRequestInvolvement,
+  involvement: PullRequestListInvolvement,
   state: PullRequestListState,
   environmentId: Schema.optional(EnvironmentId),
   projectId: Schema.optional(ProjectId),

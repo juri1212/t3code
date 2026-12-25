@@ -581,9 +581,25 @@ const make = Effect.gen(function* () {
           const filter: Effect.Effect<IssueInvolvementFilter, IssueTrackerError> =
             involvement === "all"
               ? Effect.succeed({ involvement })
-              : viewerRequests
-                  .get(viewerKey(project))!
-                  .pipe(Effect.map((viewer) => ({ involvement, viewer })));
+              : typeof involvement === "object" &&
+                  project.api.capabilities.combinedInvolvement !== true
+                ? Effect.fail(
+                    new IssueTrackerError({
+                      tracker: project.tracker,
+                      operation: "listIssues",
+                      reason: "failed",
+                      detail: `${project.host} cannot combine involvement filters.`,
+                    }),
+                  )
+                : viewerRequests
+                    .get(viewerKey(project))!
+                    .pipe(
+                      Effect.map((viewer) =>
+                        typeof involvement === "object"
+                          ? { involvement: "all", any: { picks: involvement, viewer } }
+                          : { involvement, viewer },
+                      ),
+                    );
           const page = yield* filter.pipe(
             Effect.flatMap((filter) =>
               project.api.listIssues({

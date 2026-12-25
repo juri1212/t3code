@@ -8,7 +8,7 @@ import {
   IssueTrackerKind,
   type IssueCapabilities,
   type IssueActor,
-  type IssueInvolvement,
+  type IssueInvolvementPick,
   type IssueLabel,
   type IssueListSort,
 } from "@t3tools/contracts/issue";
@@ -22,6 +22,7 @@ import * as GitHubRest from "./GitHubRest.ts";
 import { readIssueTemplates } from "./gitHubIssueTemplates.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubGraphQlClient from "./gitHubGraphQlClient.ts";
+import { involvementSearch, type GitHubSearchType } from "./gitHubInvolvementSearch.ts";
 import { IssuesGraphQLGroup } from "./issues.graphql.ts";
 import { AddReaction, RemoveReaction } from "./pullRequestMutations.graphql.ts";
 import { gitHubReactionContent } from "./gitHubPullRequestJson.ts";
@@ -50,6 +51,7 @@ const CAPABILITIES: IssueCapabilities = {
   linkedPullRequests: true,
   events: true,
   search: true,
+  combinedInvolvement: true,
 };
 
 /** Issue statuses are a github.com preview; Enterprise Server rejects a query that names them. */
@@ -78,7 +80,7 @@ function searchTerms(query: string): ReadonlyArray<string> {
     .map(quotedTerm);
 }
 
-const INVOLVEMENT_QUALIFIER: Record<Exclude<IssueInvolvement, "all">, string> = {
+const INVOLVEMENT_QUALIFIER: Record<IssueInvolvementPick, string> = {
   assigned: "assignee",
   authored: "author",
   mentioned: "mentions",
@@ -93,19 +95,25 @@ function searchQuery(
     readonly assignee?: string | undefined;
     readonly sort: IssueListSort;
   },
-): string {
-  return [
+): { readonly q: string; readonly type: GitHubSearchType } {
+  const { picks, viewer } =
+    input.involvement === "all"
+      ? (input.any ?? { picks: [], viewer: "" })
+      : { picks: [input.involvement], viewer: input.viewer };
+  const involvement = involvementSearch(
+    picks.map((pick) => `${INVOLVEMENT_QUALIFIER[pick]}:${viewer}`),
+  );
+  const q = [
     "is:issue",
     `repo:${input.scope.trim()}`,
     ...(input.state === "all" ? [] : [`is:${input.state}`]),
-    ...(input.involvement === "all"
-      ? []
-      : [`${INVOLVEMENT_QUALIFIER[input.involvement]}:${input.viewer}`]),
+    ...involvement.terms,
     ...(input.labels ?? []).map((label) => `label:${quotedTerm(label)}`),
     ...(input.assignee === undefined ? [] : [`assignee:${quotedTerm(input.assignee)}`]),
     `sort:${input.sort}-desc`,
     ...searchTerms(input.query ?? ""),
   ].join(" ");
+  return { q, type: involvement.type };
 }
 
 function reasonFor(
@@ -248,7 +256,7 @@ export const make = Effect.gen(function* () {
       repository(input.scope, "listIssues").pipe(
         Effect.flatMap(() => {
           const variables = {
-            q: searchQuery(input),
+            ...searchQuery(input),
             cursor: input.cursor,
             rows: Math.min(Math.max(Math.trunc(input.limit), 1), 100),
           };

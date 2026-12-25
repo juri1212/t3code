@@ -6,6 +6,7 @@ import {
   issueCursorsForHost,
   issueMoreFailureForHost,
   issueFilterScopes,
+  issueInvolvementOf,
   issueTrackerKey,
   createIssuePageRereader,
   type HeldIssuePage,
@@ -15,7 +16,7 @@ import { issueEntryKey } from "@t3tools/client-runtime/state/issues";
 import { leftOutEnvironmentIds } from "@t3tools/client-runtime/state/workspace";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
-  IssueInvolvement,
+  IssueInvolvementPick,
   IssueListCursors,
   IssueListInput,
   IssueListSort,
@@ -23,6 +24,7 @@ import type {
   IssueTrackerKind,
   IssueTrackerSummary,
 } from "@t3tools/contracts/issue";
+import { involvementPicks } from "@t3tools/contracts/pullRequest";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowDownUpIcon,
@@ -140,12 +142,17 @@ const STATE_TABS = [
   { value: "all", label: msg({ context: "issue filter" })`All`, Icon: LayersIcon },
 ] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueListState>>>;
 
+const EVERYONE_TAB = {
+  value: "all",
+  label: msg({ context: "issue filter" })`Everyone`,
+  Icon: UsersIcon,
+} as const satisfies Unresolved<PullRequestFilterOption<string>>;
+
 const INVOLVEMENT_TABS = [
-  { value: "all", label: msg({ context: "issue filter" })`Everyone`, Icon: UsersIcon },
   { value: "assigned", label: msg("Assigned to me"), Icon: UserCheckIcon },
   { value: "authored", label: msg("Opened by me"), Icon: PenLineIcon },
   { value: "mentioned", label: msg("Mentioning me"), Icon: AtSignIcon },
-] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueInvolvement>>>;
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<IssueInvolvementPick>>>;
 
 const SORT_OPTIONS = [
   { value: "updated", label: msg("Recently updated"), Icon: ClockIcon },
@@ -389,6 +396,17 @@ export function IssuesPage() {
     shown,
     projects.filter((project) => !hiddenProjects.has(pullRequestProjectKey(project))),
   );
+
+  const readTrackers = [...shown.values()]
+    .flatMap((page) => page.answer.trackers)
+    .filter((tracker) => tracker.configured);
+  const trackersCombine = readTrackers.every(
+    (tracker) => tracker.capabilities?.combinedInvolvement === true,
+  );
+  // A list still loading names no tracker, and a second pick made then must not replace the first.
+  const [combinesInvolvement, setCombinesInvolvement] = useState(false);
+  if (readTrackers.length > 0 && trackersCombine !== combinesInvolvement)
+    setCombinesInvolvement(trackersCombine);
 
   const hostOptions = hostOptionsFor(
     [...held.values()].flatMap((page) => page.answer.trackers),
@@ -846,9 +864,14 @@ export function IssuesPage() {
                   state={search.status}
                   stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
                   onState={(status) => updateSearch({ status })}
-                  involvement={search.who}
-                  involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
-                  onInvolvement={(who) => updateSearch({ who })}
+                  involvement={{
+                    label: gt`Involvement`,
+                    picked: involvementPicks(search.who),
+                    everyone: { ...EVERYONE_TAB, label: resolve(EVERYONE_TAB.label) },
+                    options: resolveFilterOptions(INVOLVEMENT_TABS, resolve),
+                    combines: combinesInvolvement,
+                    onChange: (picked) => updateSearch({ who: issueInvolvementOf(picked) }),
+                  }}
                   scopes={filterScopes}
                   labels={search.label ?? []}
                   onLabels={(label) => updateSearch({ label })}

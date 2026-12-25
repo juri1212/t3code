@@ -470,6 +470,13 @@ describe('who "I" am, per server', () => {
         (row) => row.number,
       ),
     ).toEqual([1]);
+    const assigned = entry({ number: 3, viewerAssigned: true });
+    const rows = [...merged.entries, assigned];
+    expect(
+      filterPullRequestsByInvolvement(rows, merged.viewers, ["authored", "assigned"]).map(
+        (row) => row.number,
+      ),
+    ).toEqual([1, 3]);
   });
 
   it("files each row under the account it was read as, two on one host", () => {

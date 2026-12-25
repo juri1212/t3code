@@ -10,6 +10,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as Redacted from "effect/Redacted";
+import type { PullRequestListInvolvement } from "@t3tools/contracts/pullRequest";
 
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -2093,6 +2094,67 @@ layer("GitHubPullRequestApi.layer", (it) => {
       });
 
       expect(batch.items.map((item) => item.number)).toEqual([1, 2]);
+    }),
+  );
+
+  it.effect("matches any of several involvements through advanced search only", () =>
+    Effect.gen(function* () {
+      mockedExecute.mockReturnValue(Effect.succeed(searchPage([])));
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+      const search = (involvement: PullRequestListInvolvement) =>
+        cli.searchPullRequests({
+          cwd: "/w",
+          host: "github.com",
+          repositories: ["acme/web", "pingdotgg/t3code"],
+          state: "open",
+          involvement,
+          viewer: "bilal",
+          limit: 10,
+        });
+      yield* search(["authored", "assigned"]);
+      yield* search(["assigned"]);
+
+      // Advanced search reads a space between `repo:` qualifiers as AND, which matches nothing.
+      expect(varsAt(0)).toMatchObject({
+        type: "ISSUE_ADVANCED",
+        q: "is:pr is:open (author:bilal OR assignee:bilal) sort:updated-desc (repo:acme/web OR repo:pingdotgg/t3code)",
+      });
+      expect(varsAt(1)).toMatchObject({
+        type: "ISSUE",
+        q: "is:pr is:open assignee:bilal sort:updated-desc repo:acme/web repo:pingdotgg/t3code",
+      });
+    }),
+  );
+
+  it.effect("keeps authored or assigned rows on the search-free fallback", () =>
+    Effect.gen(function* () {
+      mockedExecute.mockReturnValueOnce(Effect.succeed(emptySearch()));
+      mockedExecute.mockReturnValueOnce(
+        Effect.succeed(
+          output(
+            listedPullRequests(3, 1, (number) => ({
+              ...(number === 1
+                ? { author: { __typename: "User", login: "Bilal", name: null, avatarUrl: "" } }
+                : {}),
+              assignees: { nodes: number === 2 ? [{ login: "Bilal" }] : [] },
+            })),
+          ),
+        ),
+      );
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+
+      const batch = yield* cli.listPullRequests({
+        cwd: "/w",
+        repository: "acme/web",
+        host: "github.com",
+        state: "open",
+        involvement: ["authored", "assigned"],
+        viewer: "bilal",
+        limit: 10,
+      });
+
+      expect(batch.items.map((item) => item.number)).toEqual([1, 2]);
+      expect(varsAt(1)).toMatchObject({ assignees: true });
     }),
   );
 

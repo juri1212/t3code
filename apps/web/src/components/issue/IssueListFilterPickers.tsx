@@ -3,7 +3,7 @@ import type { IssueCandidatesTarget } from "@t3tools/client-runtime/state/issues
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   ISSUE_CANDIDATES_QUERY_MAX_LENGTH,
-  type IssueInvolvement,
+  type IssueInvolvementPick,
   type IssueListState,
 } from "@t3tools/contracts/issue";
 import { FolderGit2Icon, LayersIcon, ListFilterIcon, TagIcon, UserIcon } from "lucide-react";
@@ -32,6 +32,10 @@ import { textDirection } from "~/textDirection";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 
 import {
+  InvolvementFilterSubmenu,
+  type InvolvementFilterProps,
+} from "../pullRequest/InvolvementFilter";
+import {
   PullRequestFilterRadioSubmenu,
   pullRequestProjectKey,
   type PullRequestFilterOption,
@@ -48,9 +52,7 @@ export function IssueFiltersMenu(props: {
   state: IssueListState;
   stateOptions: ReadonlyArray<PullRequestFilterOption<IssueListState>>;
   onState: (state: IssueListState) => void;
-  involvement: IssueInvolvement;
-  involvementOptions: ReadonlyArray<PullRequestFilterOption<IssueInvolvement>>;
-  onInvolvement: (involvement: IssueInvolvement) => void;
+  involvement: InvolvementFilterProps<IssueInvolvementPick>;
   scopes: ReadonlyArray<IssueCandidatesTarget>;
   labels: ReadonlyArray<string>;
   onLabels: (labels: ReadonlyArray<string>) => void;
@@ -64,7 +66,7 @@ export function IssueFiltersMenu(props: {
   const [open, setOpen] = useState(false);
   const count = [
     props.state !== "open",
-    props.involvement !== "all",
+    ...props.involvement.picked,
     props.hiddenProjects.size > 0,
     props.assignee,
     ...props.labels,
@@ -91,12 +93,7 @@ export function IssueFiltersMenu(props: {
           options={props.stateOptions}
           onChange={props.onState}
         />
-        <PullRequestFilterRadioSubmenu
-          label={gt`Involvement`}
-          value={props.involvement}
-          options={props.involvementOptions}
-          onChange={props.onInvolvement}
-        />
+        <InvolvementFilterSubmenu {...props.involvement} />
         {props.projects.length > 0 || props.hiddenProjects.size > 0 ? (
           <ProjectsSubmenu searchable={props.projects.length > PROJECT_SEARCH_THRESHOLD}>
             <MenuSubTrigger>

@@ -593,11 +593,12 @@ export const IssueSearch = GraphQL.query("IssueSearch", {
   document: {
     variables: [
       { name: "q", body: "String!" },
+      { name: "type", body: "SearchType!" },
       { name: "cursor", body: "String" },
       { name: "rows", body: "Int!" }
     ],
     selections: [
-      { name: "search", body: ["(query:$", "q", " type:ISSUE first:$", "rows", " after:$", "cursor", "){pageInfo{hasNextPage endCursor}nodes{__typename...on Issue{...IssueRow assignees(first:20){nodes{login name avatarUrl}}labels(first:20){nodes{name color}}comments{totalCount}}}}"] }
+      { name: "search", body: ["(query:$", "q", " type:$", "type", " first:$", "rows", " after:$", "cursor", "){pageInfo{hasNextPage endCursor}nodes{__typename...on Issue{...IssueRow assignees(first:20){nodes{login name avatarUrl}}labels(first:20){nodes{name color}}comments{totalCount}}}}"] }
     ],
     fragments: [
       { name: "IssueRow", body: ["on Issue{number title url state stateReason createdAt updatedAt closedAt author{__typename login avatarUrl...on User{name}}}"] }
@@ -605,6 +606,7 @@ export const IssueSearch = GraphQL.query("IssueSearch", {
   },
   variables: {
     q: Schema.String,
+    type: Shared.SearchType,
     cursor: Schema.optional(Schema.NullOr(Schema.String)),
     rows: Shared.Int
   },
@@ -1278,11 +1280,12 @@ export const IssueSearchWithStatus = GraphQL.query("IssueSearchWithStatus", {
   document: {
     variables: [
       { name: "q", body: "String!" },
+      { name: "type", body: "SearchType!" },
       { name: "cursor", body: "String" },
       { name: "rows", body: "Int!" }
     ],
     selections: [
-      { name: "search", body: ["(query:$", "q", " type:ISSUE first:$", "rows", " after:$", "cursor", "){pageInfo{hasNextPage endCursor}nodes{__typename...on Issue{...IssueRow status{...PlanningStatusFields}assignees(first:20){nodes{login name avatarUrl}}labels(first:20){nodes{name color}}comments{totalCount}}}}"] }
+      { name: "search", body: ["(query:$", "q", " type:$", "type", " first:$", "rows", " after:$", "cursor", "){pageInfo{hasNextPage endCursor}nodes{__typename...on Issue{...IssueRow status{...PlanningStatusFields}assignees(first:20){nodes{login name avatarUrl}}labels(first:20){nodes{name color}}comments{totalCount}}}}"] }
     ],
     fragments: [
       { name: "IssueRow", body: ["on Issue{number title url state stateReason createdAt updatedAt closedAt author{__typename login avatarUrl...on User{name}}}"] },
@@ -1291,6 +1294,7 @@ export const IssueSearchWithStatus = GraphQL.query("IssueSearchWithStatus", {
   },
   variables: {
     q: Schema.String,
+    type: Shared.SearchType,
     cursor: Schema.optional(Schema.NullOr(Schema.String)),
     rows: Shared.Int
   },

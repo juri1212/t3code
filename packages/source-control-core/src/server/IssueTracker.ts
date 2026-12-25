@@ -14,6 +14,7 @@ import {
   type IssueCreateResult,
   type IssueEvent,
   type IssueInvolvement,
+  type IssueInvolvementPick,
   type IssueListSort,
   type IssueLinkedPullRequest,
   type IssueListState,
@@ -104,7 +105,17 @@ export interface TrackerIssueDetail extends TrackerIssueSummary {
  * against, so an `all` listing never has to read it.
  */
 export type IssueInvolvementFilter =
-  | { readonly involvement: "all" }
+  | {
+      readonly involvement: "all";
+      /**
+       * Keeps issues matching any of these instead of all. The caller sends it only to a tracker
+       * with `capabilities.combinedInvolvement`.
+       */
+      readonly any?: {
+        readonly picks: ReadonlyArray<IssueInvolvementPick>;
+        readonly viewer: string;
+      };
+    }
   | { readonly involvement: Exclude<IssueInvolvement, "all">; readonly viewer: string };
 
 export interface IssueTrackerApi {

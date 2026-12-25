@@ -16,8 +16,8 @@ fragment IssueRow on Issue {
   }
 }
 
-query IssueSearch($q: String!, $cursor: String, $rows: Int!) {
-  search(query: $q, type: ISSUE, first: $rows, after: $cursor) {
+query IssueSearch($q: String!, $type: SearchType!, $cursor: String, $rows: Int!) {
+  search(query: $q, type: $type, first: $rows, after: $cursor) {
     pageInfo {
       hasNextPage
       endCursor
@@ -493,8 +493,8 @@ fragment PlanningStatusFields on PlanningStatus {
   }
 }
 
-query IssueSearchWithStatus($q: String!, $cursor: String, $rows: Int!) {
-  search(query: $q, type: ISSUE, first: $rows, after: $cursor) {
+query IssueSearchWithStatus($q: String!, $type: SearchType!, $cursor: String, $rows: Int!) {
+  search(query: $q, type: $type, first: $rows, after: $cursor) {
     pageInfo {
       hasNextPage
       endCursor

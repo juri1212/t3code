@@ -1,9 +1,10 @@
-import type {
-  PullRequestActor,
-  PullRequestCapabilities,
-  PullRequestCheck,
-  PullRequestReaction,
-  PullRequestViewerPermissions,
+import {
+  involvementPicks,
+  type PullRequestActor,
+  type PullRequestCapabilities,
+  type PullRequestCheck,
+  type PullRequestReaction,
+  type PullRequestViewerPermissions,
 } from "@t3tools/contracts/pullRequest";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { removeAgentCredits } from "@t3tools/source-control-core/server/mergeMessage";
@@ -36,18 +37,29 @@ import type {
 } from "./gitHubPullRequestJson.ts";
 import { definition } from "../shared/definition.ts";
 
+type ListedInvolvement = Pick<
+  Parameters<PullRequestProviderApi["listChangeRequests"]>[0],
+  "involvement" | "involvementAny"
+>;
+
+const listedInvolvement = (input: ListedInvolvement) => input.involvementAny ?? input.involvement;
+
 /**
  * `review-requested:<viewer>` search rows include the viewer's team requests, which name no login,
  * so record the viewer as requested. Search rows only: the listing fallback cannot tell whether the
  * viewer belongs to a requested team.
  */
-function withViewerRequested<T extends { readonly reviewRequestLogins: ReadonlyArray<string> }>(
-  item: T,
-  input: { readonly involvement: string; readonly viewer: string },
-): T {
-  const viewer = input.viewer.toLowerCase();
-  return input.involvement === "reviewing" &&
-    !item.reviewRequestLogins.some((login) => login.toLowerCase() === viewer)
+function withViewerRequested<
+  T extends Pick<GitHubPullRequestListItem, "author" | "reviewRequestLogins" | "assigneeLogins">,
+>(item: T, input: ListedInvolvement & { readonly viewer: string }): T {
+  const picks = involvementPicks(listedInvolvement(input));
+  const isViewer = (login: string) => login.toLowerCase() === input.viewer.toLowerCase();
+  // With several picks, a row that no other pick explains was found for its review request.
+  const explained =
+    item.reviewRequestLogins.some(isViewer) ||
+    (picks.includes("authored") && item.author !== null && isViewer(item.author.login)) ||
+    (picks.includes("assigned") && item.assigneeLogins?.some(isViewer) === true);
+  return picks.includes("reviewing") && !explained
     ? { ...item, reviewRequestLogins: [...item.reviewRequestLogins, input.viewer] }
     : item;
 }
@@ -82,6 +94,7 @@ const CAPABILITIES: PullRequestCapabilities = {
   // after a push is CI that never started rather than a read that saw nothing.
   checksAlwaysReport: true,
   withheldFileDiff: true,
+  combinedInvolvement: true,
 };
 
 const UNAVAILABLE_REQUIREMENT = {
@@ -503,7 +516,7 @@ export const make = Effect.gen(function* () {
           repository: input.repository,
           host: input.host,
           state: input.state,
-          involvement: input.involvement,
+          involvement: listedInvolvement(input),
           viewer: input.viewer,
           limit: input.limit,
           query: input.query,
@@ -536,7 +549,7 @@ export const make = Effect.gen(function* () {
           host: input.host,
           repositories: input.repositories,
           state: input.state,
-          involvement: input.involvement,
+          involvement: listedInvolvement(input),
           viewer: input.viewer,
           limit: input.limit,
           query: input.query,

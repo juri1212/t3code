@@ -18,6 +18,7 @@ import type {
   PullRequestChecks,
   PullRequestFileViewed,
   PullRequestInvolvement,
+  PullRequestInvolvementPick,
   PullRequestLabel,
   PullRequestListFilters,
   PullRequestListState,
@@ -110,6 +111,8 @@ export interface ProviderChangeRequest {
   readonly mergedAt?: string | null;
   readonly updatedAt: string;
   readonly reviewRequestLogins: ReadonlyArray<string>;
+  /** Only on rows of a listing that asked for `assigned`. */
+  readonly assigneeLogins?: ReadonlyArray<string> | undefined;
   readonly labels: ReadonlyArray<PullRequestLabel>;
   readonly reviewDecision?: PullRequestReviewDecision | null | undefined;
   readonly checksState?: PullRequestChecksState | null | undefined;
@@ -454,6 +457,11 @@ export interface PullRequestProviderApi {
     input: ProviderRepositoryRef & {
       readonly state: PullRequestListState;
       readonly involvement: PullRequestInvolvement;
+      /**
+       * Keeps rows matching any of these, with `involvement` then `all`. The caller sends it only
+       * to a provider with `capabilities.combinedInvolvement`.
+       */
+      readonly involvementAny?: ReadonlyArray<PullRequestInvolvementPick> | undefined;
       readonly viewer: string;
       readonly limit: number;
       /** Hosts may ignore unsupported search; the caller filters returned rows. */
@@ -476,6 +484,7 @@ export interface PullRequestProviderApi {
     readonly repositories: ReadonlyArray<string>;
     readonly state: PullRequestListState;
     readonly involvement: PullRequestInvolvement;
+    readonly involvementAny?: ReadonlyArray<PullRequestInvolvementPick> | undefined;
     readonly viewer: string;
     readonly limit: number;
     readonly query?: string | undefined;

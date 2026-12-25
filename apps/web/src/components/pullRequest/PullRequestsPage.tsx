@@ -7,6 +7,8 @@ import {
   resetPullRequestHosts,
   type PullRequestHostRead,
 } from "@t3tools/client-runtime/pull-request-list-merge";
+import { pullRequestInvolvementOf } from "@t3tools/client-runtime/pull-request-list";
+import type { InvolvementFilterProps } from "~/components/pullRequest/InvolvementFilter";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import {
@@ -26,14 +28,16 @@ import { SidebarPointerSensor } from "~/components/Sidebar.pointer";
 import { resolveSidebarSweepKeys } from "~/components/Sidebar.logic";
 import { sortProjectsByGroupOrder } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type {
-  PullRequestAction,
-  PullRequestInvolvement,
-  PullRequestListCursors,
-  PullRequestListInput,
-  PullRequestListResult,
-  PullRequestListState,
-  PullRequestSummary,
+import {
+  involvementPicks,
+  type PullRequestAction,
+  type PullRequestInvolvement,
+  type PullRequestInvolvementPick,
+  type PullRequestListCursors,
+  type PullRequestListInput,
+  type PullRequestListResult,
+  type PullRequestListState,
+  type PullRequestSummary,
 } from "@t3tools/contracts/pullRequest";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
@@ -84,6 +88,7 @@ import {
 } from "./PullRequestListFilters";
 import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 import {
+  EVERYONE_TAB,
   INVOLVEMENT_TABS,
   resolveFilterOptions,
   SORT_OPTIONS,
@@ -1488,6 +1493,29 @@ export function PullRequestsPage() {
       Icon: environmentMachineIcon(resolveEnvironmentMachineKind(environment.serverConfig)),
     })),
   ];
+  const pickedInvolvement = involvementPicks(search.involvement);
+  const involvementHosts = hostEntries.filter(
+    (entry) =>
+      (search.host === undefined || entry.host === search.host) &&
+      !("configured" in entry && !entry.configured),
+  );
+  const combinesInvolvement =
+    involvementHosts.length > 0 &&
+    involvementHosts.every(
+      (entry) => "combinesInvolvement" in entry && entry.combinesInvolvement === true,
+    );
+  const involvementFilter: InvolvementFilterProps<PullRequestInvolvementPick> = {
+    label: gt`Involvement`,
+    picked: pickedInvolvement,
+    everyone: { ...EVERYONE_TAB, label: resolve(EVERYONE_TAB.label) },
+    // A picked "Assigned" stays listed where no host applies it, so it can be taken off.
+    options: resolveFilterOptions(INVOLVEMENT_TABS, resolve).filter(
+      ({ value }) =>
+        value !== "assigned" || combinesInvolvement || pickedInvolvement.includes(value),
+    ),
+    combines: combinesInvolvement,
+    onChange: (picked) => updateListScope({ involvement: pullRequestInvolvementOf(picked) }),
+  };
   const sortMenu = (
     <PullRequestCompactFilterMenu
       label={gt`Sort pull requests`}
@@ -1505,9 +1533,7 @@ export function PullRequestsPage() {
       state={search.state}
       stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
       onState={(state) => updateListScope({ state })}
-      involvement={search.involvement}
-      involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
-      onInvolvement={(involvement) => updateListScope({ involvement })}
+      involvement={involvementFilter}
       filters={pullRequestMenuFilters(typedParsed.filters, menuFilters)}
       onFilters={(value) => {
         const { query, filters: next } = applyPullRequestFilterChange(
@@ -1546,11 +1572,10 @@ export function PullRequestsPage() {
     refreshing,
     onRefresh: () => void refreshFromHost(),
     searchValue: search.q ?? "",
-    involvement: search.involvement,
+    involvement: involvementFilter,
     state: search.state,
     host: search.host,
     hostMenuOptions,
-    onInvolvement: (involvement: PullRequestInvolvement) => updateListScope({ involvement }),
     onState: (state: PullRequestListState) => updateListScope({ state }),
     onHost: (host: string | undefined) => updateListScope({ host }),
     searchInput,

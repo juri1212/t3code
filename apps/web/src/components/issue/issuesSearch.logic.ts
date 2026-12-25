@@ -1,3 +1,4 @@
+import { issueInvolvementOf } from "@t3tools/client-runtime/issue-list";
 import { pullRequestFilterProjects } from "@t3tools/client-runtime/pull-request-project-filter";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
@@ -33,8 +34,7 @@ const projectPairs = (raw: unknown): IssuesSearch["hideProjects"] => {
 // Every optional key is an own key, even when undefined: the router lays these over the parent
 // route's unvalidated search, where a key left out would keep its raw value.
 export const issuesSearchFromUrl = (raw: Record<string, unknown>): IssuesSearch => ({
-  who:
-    raw.who === "assigned" || raw.who === "authored" || raw.who === "mentioned" ? raw.who : "all",
+  who: issueInvolvementOf([raw.who].flat()),
   status: raw.status === "closed" || raw.status === "all" ? raw.status : "open",
   hideProjects: projectPairs(raw.hideProjects),
   host: bounded(raw.host),

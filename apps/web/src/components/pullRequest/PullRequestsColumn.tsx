@@ -1,4 +1,7 @@
-import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts/pullRequest";
+import type {
+  PullRequestInvolvementPick,
+  PullRequestListState,
+} from "@t3tools/contracts/pullRequest";
 import { T, useGT, useMessages } from "gt-react";
 import { Plug2Icon, SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -18,7 +21,8 @@ import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 import type { PullRequestFilterOption } from "./PullRequestListFilters";
 import { isPullRequestSearchShortcut } from "./pullRequestList.logic";
-import { INVOLVEMENT_TABS, resolveFilterOptions, STATE_TABS } from "./pullRequestListOptions";
+import { InvolvementCompactFilterMenu, type InvolvementFilterProps } from "./InvolvementFilter";
+import { resolveFilterOptions, STATE_TABS } from "./pullRequestListOptions";
 
 function ExpandableSearch({
   searchInput,
@@ -86,7 +90,6 @@ export function PullRequestsColumn({
   state,
   host,
   hostMenuOptions,
-  onInvolvement,
   onState,
   onHost,
   searchInput,
@@ -103,11 +106,10 @@ export function PullRequestsColumn({
   refreshing: boolean;
   onRefresh: () => void;
   searchValue: string;
-  involvement: PullRequestInvolvement;
+  involvement: InvolvementFilterProps<PullRequestInvolvementPick>;
   state: PullRequestListState;
   host: string | undefined;
   hostMenuOptions: ReadonlyArray<PullRequestFilterOption<string>>;
-  onInvolvement: (involvement: PullRequestInvolvement) => void;
   onState: (state: PullRequestListState) => void;
   onHost: (host: string | undefined) => void;
   searchInput: ReactNode;
@@ -204,12 +206,7 @@ export function PullRequestsColumn({
                 onChange={onState}
                 className="shrink-0"
               />
-              <PullRequestCompactFilterMenu
-                label={gt`Filter by involvement`}
-                value={involvement}
-                options={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
-                onChange={onInvolvement}
-              />
+              <InvolvementCompactFilterMenu {...involvement} label={gt`Filter by involvement`} />
               {hostMenuOptions.length > 2 ? (
                 <PullRequestCompactFilterMenu
                   label={gt`Filter by host`}

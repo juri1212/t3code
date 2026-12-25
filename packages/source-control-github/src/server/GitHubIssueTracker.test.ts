@@ -622,6 +622,23 @@ describe("GitHubIssueTracker", () => {
         .pipe(Effect.exit);
       expect(seen[0]).toMatchObject({
         q: 'is:issue repo:acme/web is:open label:"needs \\"repro\\"" assignee:"theo" sort:created-desc',
+        type: "ISSUE",
+      });
+      yield* api
+        .listIssues({
+          cwd: "/w",
+          host: "github.com",
+          scope: "acme/web",
+          state: "open",
+          involvement: "all",
+          any: { picks: ["assigned", "authored"], viewer: "theo" },
+          sort: "updated",
+          limit: 10,
+        })
+        .pipe(Effect.exit);
+      expect(seen.at(-1)).toMatchObject({
+        q: "is:issue repo:acme/web is:open (assignee:theo OR author:theo) sort:updated-desc",
+        type: "ISSUE_ADVANCED",
       });
     }),
   );

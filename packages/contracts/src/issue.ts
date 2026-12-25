@@ -70,6 +70,16 @@ export type IssueListState = typeof IssueListState.Type;
 export const IssueInvolvement = Schema.Literals(["all", "assigned", "authored", "mentioned"]);
 export type IssueInvolvement = typeof IssueInvolvement.Type;
 
+export const IssueInvolvementPick = Schema.Literals(["assigned", "authored", "mentioned"]);
+export type IssueInvolvementPick = typeof IssueInvolvementPick.Type;
+
+/** As `PullRequestListInvolvement`, offered where the tracker's `combinedInvolvement` says so. */
+export const IssueListInvolvement = Schema.Union([
+  IssueInvolvement,
+  Schema.Array(IssueInvolvementPick).check(Schema.isMinLength(1), Schema.isMaxLength(3)),
+]);
+export type IssueListInvolvement = typeof IssueListInvolvement.Type;
+
 /** Newest first by the named date. */
 export const IssueListSort = Schema.Literals(["updated", "created"]);
 export type IssueListSort = typeof IssueListSort.Type;
@@ -244,6 +254,8 @@ export const IssueCapabilities = Schema.Struct({
   search: Schema.Boolean,
   /** Some issues keep internal notes apart from customer replies; see `commentAudiences`. */
   internalComments: Schema.optional(Schema.Boolean),
+  /** Listings can match any of several involvements at once. */
+  combinedInvolvement: Schema.optional(Schema.Boolean),
 });
 export type IssueCapabilities = typeof IssueCapabilities.Type;
 
@@ -321,7 +333,7 @@ export const ISSUE_LIST_MAX_EXCLUDED_PROJECTS = 1_000;
 
 export const IssueListInput = Schema.Struct({
   state: IssueListState,
-  involvement: Schema.optional(IssueInvolvement),
+  involvement: Schema.optional(IssueListInvolvement),
   projectId: Schema.optional(ProjectId),
   /** Projects left out of the listing, as the issues page hides them. */
   excludeProjectIds: Schema.optional(

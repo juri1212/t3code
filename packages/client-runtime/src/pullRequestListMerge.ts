@@ -97,6 +97,8 @@ export function mergePullRequestLists(
               ...(held.configured ? held : provider),
               projectCount: held.projectCount + provider.projectCount,
               searchesOnHost: held.searchesOnHost && provider.searchesOnHost,
+              combinesInvolvement:
+                held.combinesInvolvement === true && provider.combinesInvolvement === true,
               configured: held.configured || provider.configured,
             },
       );

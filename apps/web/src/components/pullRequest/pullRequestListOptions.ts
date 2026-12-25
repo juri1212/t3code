@@ -1,4 +1,7 @@
-import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts/pullRequest";
+import type {
+  PullRequestInvolvementPick,
+  PullRequestListState,
+} from "@t3tools/contracts/pullRequest";
 import {
   CalendarArrowDownIcon,
   CalendarArrowUpIcon,
@@ -9,6 +12,7 @@ import {
   Maximize2Icon,
   Minimize2Icon,
   PenLineIcon,
+  UserCheckIcon,
   UserLockIcon,
 } from "lucide-react";
 import { msg, type Msg } from "gt-react";
@@ -19,8 +23,13 @@ import type { PullRequestFilterOption } from "./PullRequestListFilters";
 import type { PullRequestListSort } from "./pullRequestListPreferences";
 import { PullRequestGlyph } from "./pullRequestIcons";
 
+export const EVERYONE_TAB = {
+  value: "all",
+  label: msg({ context: "pull request filter" })`All`,
+  Icon: LayersIcon,
+} as const satisfies Unresolved<PullRequestFilterOption<string>>;
+
 export const INVOLVEMENT_TABS = [
-  { value: "all", label: msg({ context: "pull request filter" })`All`, Icon: LayersIcon },
   {
     value: "reviewing",
     label: msg({ context: "pull request filter" })`Reviewing`,
@@ -31,7 +40,12 @@ export const INVOLVEMENT_TABS = [
     label: msg({ context: "pull request filter" })`Authored`,
     Icon: PenLineIcon,
   },
-] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<PullRequestInvolvement>>>;
+  {
+    value: "assigned",
+    label: msg({ context: "pull request filter" })`Assigned`,
+    Icon: UserCheckIcon,
+  },
+] as const satisfies ReadonlyArray<Unresolved<PullRequestFilterOption<PullRequestInvolvementPick>>>;
 
 export const STATE_TABS = [
   { value: "all", label: msg({ context: "pull request filter" })`All`, Icon: LayersIcon },

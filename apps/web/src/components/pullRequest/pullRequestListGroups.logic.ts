@@ -1,6 +1,6 @@
 import type {
-  PullRequestInvolvement,
   PullRequestListFilters,
+  PullRequestListInvolvement,
   PullRequestListResult,
 } from "@t3tools/contracts/pullRequest";
 import {
@@ -47,7 +47,7 @@ export function pullRequestGroups({
   baseline: ReadonlyArray<EnvironmentPullRequestEntry> | undefined;
   providers: PullRequestListResult["providers"];
   viewers: PullRequestListResult["viewers"];
-  involvement: PullRequestInvolvement;
+  involvement: PullRequestListInvolvement;
   localFilters: PullRequestListFilters;
   hasLocalFilters: boolean;
   text: string;
