@@ -1,10 +1,13 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
+  involvementPicks,
   PullRequestInvolvement,
+  PullRequestInvolvementPick,
   PullRequestListFilters,
   PullRequestListState,
   resolvePullRequestAuthorFilter,
   type PullRequestListEntry,
+  type PullRequestListInvolvement,
   type PullRequestListResult,
 } from "@t3tools/contracts/pullRequest";
 import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
@@ -23,6 +26,32 @@ export function sortByUpdatedAtDesc<T extends Pick<PullRequestListEntry, "update
     .map((entry) => ({ entry, updatedAtMs: Date.parse(entry.updatedAt) || 0 }))
     .sort((left, right) => right.updatedAtMs - left.updatedAtMs)
     .map(({ entry }) => entry);
+}
+
+/** The filter for these picks, in one order, and as the plain name older servers decode where one says it. */
+export function pullRequestInvolvementOf(
+  picks: ReadonlyArray<unknown>,
+): PullRequestListInvolvement {
+  const held = PullRequestInvolvementPick.literals.filter((pick) => picks.includes(pick));
+  const [first] = held;
+  if (first === undefined) return "all";
+  return held.length === 1 && first !== "assigned" ? first : held;
+}
+
+export function matchesPullRequestInvolvement(
+  entry: Pick<PullRequestListEntry, "author" | "viewerReviewRequested" | "viewerAssigned">,
+  involvement: PullRequestListInvolvement,
+  viewer: string | null | undefined,
+): boolean {
+  const picks = involvementPicks(involvement);
+  return (
+    picks.length === 0 ||
+    (picks.includes("reviewing") && entry.viewerReviewRequested) ||
+    (picks.includes("assigned") && entry.viewerAssigned === true) ||
+    (picks.includes("authored") &&
+      !!viewer &&
+      entry.author?.login.toLowerCase() === viewer.toLowerCase())
+  );
 }
 
 /** A pull request list's saved filters, per environment scope. */
@@ -305,12 +334,7 @@ export function filterPullRequestList<
     const viewerKey = entry.environmentId ? `${entry.environmentId} ${entry.host}` : entry.host;
     // A row read as another account on its host names that account.
     const viewer = entry.viewer ?? viewers[viewerKey];
-    if (controls.involvement === "reviewing" && !entry.viewerReviewRequested) return false;
-    if (
-      controls.involvement === "authored" &&
-      (!viewer || normalize(entry.author?.login ?? "") !== normalize(viewer))
-    )
-      return false;
+    if (!matchesPullRequestInvolvement(entry, controls.involvement, viewer)) return false;
     if ((filters.draft === "only" && !entry.isDraft) || (filters.draft === "hide" && entry.isDraft))
       return false;
     if (filters.author) {

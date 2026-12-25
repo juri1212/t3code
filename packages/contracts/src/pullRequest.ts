@@ -18,6 +18,27 @@ import { SourceControlFailureReason, SourceControlProviderKind } from "./sourceC
 export const PullRequestInvolvement = Schema.Literals(["all", "reviewing", "authored"]);
 export type PullRequestInvolvement = typeof PullRequestInvolvement.Type;
 
+export const PullRequestInvolvementPick = Schema.Literals(["reviewing", "authored", "assigned"]);
+export type PullRequestInvolvementPick = typeof PullRequestInvolvementPick.Type;
+
+/**
+ * One name, or a list of which a row matches any. Older servers decode only the name, so a client
+ * sends the list just for what no name says, and offers that where `combinesInvolvement`.
+ */
+export const PullRequestListInvolvement = Schema.Union([
+  PullRequestInvolvement,
+  Schema.Array(PullRequestInvolvementPick).check(Schema.isMinLength(1), Schema.isMaxLength(3)),
+]);
+export type PullRequestListInvolvement = typeof PullRequestListInvolvement.Type;
+
+/** What a listing is narrowed to, of which a row matches any. Empty means everyone's. */
+export const involvementPicks = <Pick extends string>(
+  involvement: Pick | "all" | ReadonlyArray<Pick>,
+): ReadonlyArray<Exclude<Pick, "all">> =>
+  (typeof involvement === "string" ? [involvement] : involvement).filter(
+    (pick): pick is Exclude<Pick, "all"> => pick !== "all",
+  );
+
 export const PullRequestState = Schema.Literals(["open", "closed", "merged"]);
 export type PullRequestState = typeof PullRequestState.Type;
 
@@ -328,6 +349,8 @@ export const PullRequestCapabilities = Schema.Struct({
   checksAlwaysReport: Schema.optional(Schema.Boolean),
   /** The diff can read one file the paged diff withheld as too large (`PullRequestDiffInput.path`). */
   withheldFileDiff: Schema.optional(Schema.Boolean),
+  /** Listings can match assignees, and any of several involvements at once. */
+  combinedInvolvement: Schema.optional(Schema.Boolean),
 });
 export type PullRequestCapabilities = typeof PullRequestCapabilities.Type;
 
@@ -399,6 +422,8 @@ export const PullRequestListEntry = Schema.Struct({
   updatedAt: IsoDateTime,
   observedAt: Schema.optional(Schema.Finite),
   viewerReviewRequested: Schema.Boolean,
+  /** Only on rows of a listing narrowed to `assigned`; reading assignees costs quota. */
+  viewerAssigned: Schema.optional(Schema.Boolean),
   labels: Schema.Array(PullRequestLabel),
   reviewDecision: Schema.optional(PullRequestReviewDecision),
   checksState: Schema.optional(PullRequestChecksState),
@@ -417,7 +442,7 @@ export const PULL_REQUEST_LIST_PROJECT_LIMIT = 100;
 
 export const PullRequestListInput = Schema.Struct({
   state: PullRequestListState,
-  involvement: Schema.optional(PullRequestInvolvement),
+  involvement: Schema.optional(PullRequestListInvolvement),
   filters: Schema.optional(PullRequestListFilters),
   projectId: Schema.optional(ProjectId),
   projectIds: Schema.optional(
@@ -434,6 +459,8 @@ export const PullRequestProviderSummary = Schema.Struct({
   host: TrimmedNonEmptyString,
   kind: SourceControlProviderKind,
   searchesOnHost: Schema.Boolean,
+  /** The host's `combinedInvolvement`. Absent from servers that only decode one involvement. */
+  combinesInvolvement: Schema.optional(Schema.Boolean),
   actions: Schema.optional(ForwardCompatibleArray(PullRequestAction)),
   projectCount: PositiveInt,
   /** SSH checkouts can resolve to an HTTP authority different from their stored identity. */

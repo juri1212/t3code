@@ -1,12 +1,14 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type {
-  IssueListCursors,
-  IssueListEntry,
-  IssueListProjectError,
-  IssueListResult,
-  IssueListSort,
-  IssueScopeRef,
-  IssueTrackerSummary,
+import {
+  IssueInvolvementPick,
+  type IssueListCursors,
+  type IssueListEntry,
+  type IssueListInvolvement,
+  type IssueListProjectError,
+  type IssueListResult,
+  type IssueListSort,
+  type IssueScopeRef,
+  type IssueTrackerSummary,
 } from "@t3tools/contracts/issue";
 import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 
@@ -43,6 +45,12 @@ export interface HeldIssuePage {
   readonly depth: Readonly<Record<string, number>>;
   /** A newer first page these rows are being read again under. */
   readonly rereading: IssueListResult | null;
+}
+
+/** The filter for these picks, in one order, and as the plain name older servers decode where one says it. */
+export function issueInvolvementOf(picks: ReadonlyArray<unknown>): IssueListInvolvement {
+  const held = IssueInvolvementPick.literals.filter((pick) => picks.includes(pick));
+  return held.length > 1 ? held : (held[0] ?? "all");
 }
 
 export function issueTrackerKey(tracker: Pick<IssueTrackerSummary, "tracker" | "host">): string {

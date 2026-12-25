@@ -14,8 +14,8 @@ import {
 } from "@t3tools/client-runtime/pull-request-query";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
-  PullRequestInvolvement,
   PullRequestListFilters,
+  PullRequestListInvolvement,
   PullRequestListResult,
   PullRequestListState,
 } from "@t3tools/contracts/pullRequest";
@@ -302,7 +302,7 @@ export function usePullRequestDisplayGroups({
   viewers: PullRequestListResult["viewers"];
   sort: PullRequestListSort;
   text: string;
-  involvement: PullRequestInvolvement;
+  involvement: PullRequestListInvolvement;
 }) {
   const [hostsState, setHostsState] = useState<{
     readonly scope: string;

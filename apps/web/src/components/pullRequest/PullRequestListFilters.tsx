@@ -4,7 +4,7 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
   PullRequestActor,
   PullRequestFilterOptionsInput,
-  PullRequestInvolvement,
+  PullRequestInvolvementPick,
   PullRequestLabel,
   PullRequestListFilters,
   PullRequestListState,
@@ -61,6 +61,7 @@ import {
   type PullRequestAuthorFacet,
   type PullRequestLabelFacet,
 } from "./pullRequestList.logic";
+import { InvolvementFilterSubmenu, type InvolvementFilterProps } from "./InvolvementFilter";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestActorAvatar } from "./pullRequestPresentation";
 import { PullRequestGlyph } from "./pullRequestIcons";
@@ -564,8 +565,6 @@ export function PullRequestFiltersMenu({
   stateOptions,
   onState,
   involvement,
-  involvementOptions,
-  onInvolvement,
   filters,
   onFilters,
   authorOptions = [],
@@ -587,9 +586,7 @@ export function PullRequestFiltersMenu({
   state: PullRequestListState;
   stateOptions: ReadonlyArray<PullRequestFilterOption<PullRequestListState>>;
   onState: (state: PullRequestListState) => void;
-  involvement: PullRequestInvolvement;
-  involvementOptions: ReadonlyArray<PullRequestFilterOption<PullRequestInvolvement>>;
-  onInvolvement: (involvement: PullRequestInvolvement) => void;
+  involvement: InvolvementFilterProps<PullRequestInvolvementPick>;
   filters: PullRequestListFilters;
   onFilters: (filters: PullRequestListFilters) => void;
   authorOptions?: ReadonlyArray<PullRequestAuthorFacet>;
@@ -613,7 +610,7 @@ export function PullRequestFiltersMenu({
   const showsServerFilter = serverOptions.length > 2;
   const filterCount = [
     state !== "open",
-    involvement !== "all",
+    ...involvement.picked,
     host,
     showsServerFilter && server,
     projectId,
@@ -675,12 +672,7 @@ export function PullRequestFiltersMenu({
           options={stateOptions}
           onChange={onState}
         />
-        <PullRequestFilterRadioSubmenu
-          label={gt`Involvement`}
-          value={involvement}
-          options={involvementOptions}
-          onChange={onInvolvement}
-        />
+        <InvolvementFilterSubmenu {...involvement} />
         <MenuSeparator />
         <PullRequestAuthorFilter
           value={filters.author}

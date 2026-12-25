@@ -1506,6 +1506,51 @@ it.effect("stops new reads only for shared rate limits and leaves manual actions
   }),
 );
 
+it.effect("reports a host that cannot combine involvements instead of ignoring the filter", () =>
+  Effect.gen(function* () {
+    const asked: unknown[] = [];
+    const listing = (kind: string, combinedInvolvement: boolean) => {
+      const provider = fakePullRequestProvider(SourceControlProviderKind.make(kind), {
+        listChangeRequests: (input) => {
+          asked.push([kind, input.involvement, input.involvementAny]);
+          return Effect.succeed({
+            items: [{ ...changeRequest(1, "2026-07-02T00:00:00Z"), assigneeLogins: ["Bilal"] }],
+            truncated: false,
+            continues: false,
+          });
+        },
+      });
+      return { ...provider, capabilities: { ...provider.capabilities, combinedInvolvement } };
+    };
+    const service = yield* makeService({
+      projects: [
+        project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
+        project({
+          id: "p2",
+          title: "gl",
+          workspaceRoot: "/b",
+          repository: "acme/gl",
+          provider: "gitlab",
+          host: "gitlab.com",
+        }),
+      ],
+      providers: [listing("github", true), listing("gitlab", false)],
+    });
+
+    const result = yield* service.list({ state: "open", involvement: ["authored", "assigned"] });
+
+    assert.deepStrictEqual(asked, [["github", "all", ["authored", "assigned"]]]);
+    assert.deepStrictEqual(
+      result.entries.map((entry) => [entry.host, entry.viewerAssigned]),
+      [["github.com", true]],
+    );
+    assert.deepStrictEqual(
+      result.errors.map((error) => error.message),
+      ["acme/gl could not be read. gitlab.com cannot filter by assignee or combine involvements."],
+    );
+  }),
+);
+
 it.effect("refuses a repository that does not belong to the requested project", () =>
   Effect.gen(function* () {
     const service = yield* makeService({

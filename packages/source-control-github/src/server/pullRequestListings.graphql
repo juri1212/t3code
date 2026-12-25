@@ -65,7 +65,14 @@ fragment PullRequestRowFields on PullRequest {
 }
 
 # These change only together with `updatedAt`, but for a label that is renamed or recoloured.
+# `$assignees` is asked for only by a listing narrowed to them: it is one more page to pay per row.
+# GitHub allows ten assignees.
 fragment PullRequestRowPagesBase on PullRequest {
+  assignees(first: 10) @include(if: $assignees) {
+    nodes {
+      login
+    }
+  }
   reviewRequests(first: 20) @skip(if: $brief) {
     nodes {
       requestedReviewer {
@@ -143,12 +150,14 @@ fragment PullRequestRowDotCom on PullRequest {
 # EXCESSIVE_PAGINATION.
 query PullRequestSearch(
   $q: String!
+  $type: SearchType!
   $first: Int!
   $after: String
   $stats: Boolean!
   $brief: Boolean!
+  $assignees: Boolean!
 ) {
-  search(query: $q, type: ISSUE, first: $first, after: $after) {
+  search(query: $q, type: $type, first: $first, after: $after) {
     pageInfo {
       hasNextPage
       endCursor
@@ -162,12 +171,14 @@ query PullRequestSearch(
 
 query PullRequestSearchLegacy(
   $q: String!
+  $type: SearchType!
   $first: Int!
   $after: String
   $stats: Boolean!
   $brief: Boolean!
+  $assignees: Boolean!
 ) {
-  search(query: $q, type: ISSUE, first: $first, after: $after) {
+  search(query: $q, type: $type, first: $first, after: $after) {
     pageInfo {
       hasNextPage
       endCursor
@@ -189,6 +200,7 @@ query PullRequestList(
   $after: String
   $stats: Boolean!
   $brief: Boolean!
+  $assignees: Boolean!
 ) {
   repository(owner: $owner, name: $name) {
     pullRequests(
@@ -217,6 +229,7 @@ query PullRequestListLegacy(
   $after: String
   $stats: Boolean!
   $brief: Boolean!
+  $assignees: Boolean!
 ) {
   repository(owner: $owner, name: $name) {
     pullRequests(
@@ -239,12 +252,14 @@ query PullRequestListLegacy(
 
 query PullRequestSearchWithStacks(
   $q: String!
+  $type: SearchType!
   $first: Int!
   $after: String
   $stats: Boolean!
   $brief: Boolean!
+  $assignees: Boolean!
 ) {
-  search(query: $q, type: ISSUE, first: $first, after: $after) {
+  search(query: $q, type: $type, first: $first, after: $after) {
     pageInfo {
       hasNextPage
       endCursor
@@ -258,9 +273,16 @@ query PullRequestSearchWithStacks(
 
 # A list for one point, not three. GitHub charges a hundredth for each page that a row may have, and
 # only a row that moved has new pages. Such a row is at the top, where `moved` brings them, for as
-# many rows as fit into the point.
-query PullRequestSearchMoved($q: String!, $first: Int!, $after: String, $brief: Boolean!) {
-  search(query: $q, type: ISSUE, first: $first, after: $after) {
+# many rows as fit into the point. `$assignees` adds a page per row, so it costs a second point.
+query PullRequestSearchMoved(
+  $q: String!
+  $type: SearchType!
+  $first: Int!
+  $after: String
+  $brief: Boolean!
+  $assignees: Boolean!
+) {
+  search(query: $q, type: $type, first: $first, after: $after) {
     pageInfo {
       hasNextPage
       endCursor
@@ -270,7 +292,7 @@ query PullRequestSearchMoved($q: String!, $first: Int!, $after: String, $brief: 
       ...PullRequestRowDotCom
     }
   }
-  moved: search(query: $q, type: ISSUE, first: 49, after: $after) {
+  moved: search(query: $q, type: $type, first: 49, after: $after) {
     nodes {
       ... on PullRequest {
         id

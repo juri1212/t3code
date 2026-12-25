@@ -1,4 +1,5 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { pullRequestInvolvementOf } from "@t3tools/client-runtime/pull-request-list";
 import { createFileRoute } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -45,8 +46,7 @@ export const Route = createFileRoute("/_chat/pull-requests")({
   // not survive the router's search merge.
   validateSearch: (raw: Record<string, unknown>): PullRequestsSearch => ({
     selectedUrl: searchString(raw.selectedUrl, 4096),
-    involvement:
-      raw.involvement === "reviewing" || raw.involvement === "authored" ? raw.involvement : "all",
+    involvement: pullRequestInvolvementOf([raw.involvement].flat()),
     state:
       raw.state === "closed" || raw.state === "merged" || raw.state === "all" ? raw.state : "open",
     sort: SORT_OPTIONS.some((option) => option.value === raw.sort)

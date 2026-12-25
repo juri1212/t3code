@@ -134,6 +134,7 @@ interface ListItemFields {
   readonly updatedAt: string;
   readonly mergedAt?: string | null | undefined;
   readonly reviewRequests?: ReadonlyArray<ReviewRequestFields> | undefined;
+  readonly assigneeLogins?: ReadonlyArray<string> | undefined;
   readonly latestReviews?: ReadonlyArray<LatestReviewFields> | undefined;
   readonly labels?: ReadonlyArray<LabelFields> | undefined;
   readonly statusCheckRollup?: ReadonlyArray<CheckFields> | null | undefined;
@@ -432,6 +433,7 @@ export interface GitHubPullRequestListItem {
   readonly updatedAt: string;
   readonly reviewRequestLogins: ReadonlyArray<string>;
   readonly hasTeamReviewRequest: boolean;
+  readonly assigneeLogins?: ReadonlyArray<string>;
   readonly labels: ReadonlyArray<PullRequestLabel>;
   readonly checksState: PullRequestChecksState | null;
 }
@@ -900,6 +902,7 @@ function toListItem(raw: ListItemFields): GitHubPullRequestListItem {
     updatedAt: raw.updatedAt,
     reviewRequestLogins: toReviewRequestLogins(raw.reviewRequests),
     hasTeamReviewRequest: hasTeamReviewRequest(raw.reviewRequests),
+    ...(raw.assigneeLogins === undefined ? {} : { assigneeLogins: raw.assigneeLogins }),
     labels: toLabels(raw.labels),
     checksState: rollupChecksState(raw.statusCheckRollup),
   };
@@ -1048,6 +1051,7 @@ function toRow(
         ...node,
         latestReviews: verdictReviewsOf(node),
         reviewRequests,
+        assigneeLogins: node.assignees && nodesOf(node.assignees).map(({ login }) => login),
         labels: nodesOf(node.labels),
         statusCheckRollup: Exit.isSuccess(dotCom)
           ? rollupStates([dotCom.value])

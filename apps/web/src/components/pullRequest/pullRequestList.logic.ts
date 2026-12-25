@@ -14,16 +14,17 @@ import {
   type PullRequestAction,
   type PullRequestActor,
   type PullRequestDiffStat,
-  type PullRequestInvolvement,
   type PullRequestLabel,
   type PullRequestListCursors,
   type PullRequestListFilters,
+  type PullRequestListInvolvement,
   type PullRequestListState,
   type PullRequestState,
   type PullRequestSummary,
 } from "@t3tools/contracts/pullRequest";
 import type { ThreadPullRequestSnapshot } from "@t3tools/contracts/threadPullRequest";
 
+import { matchesPullRequestInvolvement } from "@t3tools/client-runtime/pull-request-list";
 import { isStalePullRequestReply } from "@t3tools/client-runtime/pull-request-reply";
 import {
   compareUpdateTimestamps,
@@ -296,15 +297,12 @@ function isAuthoredByViewer(entry: ScopedEntry, viewers: PullRequestViewers): bo
 export function filterPullRequestsByInvolvement<Entry extends ScopedEntry>(
   entries: ReadonlyArray<Entry>,
   viewers: PullRequestViewers,
-  involvement: PullRequestInvolvement,
+  involvement: PullRequestListInvolvement,
 ): ReadonlyArray<Entry> {
-  if (involvement === "reviewing") {
-    return entries.filter((entry) => entry.viewerReviewRequested);
-  }
-  if (involvement === "authored") {
-    return entries.filter((entry) => isAuthoredByViewer(entry, viewers));
-  }
-  return entries;
+  if (involvement === "all") return entries;
+  return entries.filter((entry) =>
+    matchesPullRequestInvolvement(entry, involvement, pullRequestEntryViewer(entry, viewers)),
+  );
 }
 
 export function narrowPullRequestsToFilters<Entry extends PullRequestListEntry>(
@@ -780,12 +778,21 @@ function rankPullRequestsBlockedOnReviewer<Entry extends PullRequestListEntry>(
   return rankByTierThenRecency(entries, (entry) => (entry.state === "open" ? 0 : 1));
 }
 
+/** For a list that mixes roles: an open review request waits on the viewer, any other row is theirs. */
+function rankPullRequestsBlockedOnViewer<Entry extends PullRequestListEntry>(
+  entries: ReadonlyArray<Entry>,
+): ReadonlyArray<Entry> {
+  return rankByTierThenRecency(entries, (entry) =>
+    entry.state === "open" && entry.viewerReviewRequested ? 0 : pullRequestAuthorPriority(entry),
+  );
+}
+
 export function sortPullRequestGroups<Entry extends PullRequestListEntry>(
   groups: ReadonlyArray<PullRequestGroup<Entry>>,
   sort: PullRequestListSort,
   searchText: string,
   hasMeasuredSize: (entry: Entry) => boolean = (entry) => entry.additions + entry.deletions > 0,
-  involvement: PullRequestInvolvement = "all",
+  involvement: PullRequestListInvolvement = "all",
 ): ReadonlyArray<PullRequestGroup<Entry>> {
   const sortWithinGroups = (rank: (entries: ReadonlyArray<Entry>) => ReadonlyArray<Entry>) =>
     groups.map((group) => ({ ...group, entries: rank(group.entries) }));
@@ -805,7 +812,9 @@ export function sortPullRequestGroups<Entry extends PullRequestListEntry>(
       const rank =
         groupRole === "authored"
           ? rankPullRequestsBlockedOnAuthor
-          : rankPullRequestsBlockedOnReviewer;
+          : groupRole === "reviewing"
+            ? rankPullRequestsBlockedOnReviewer
+            : rankPullRequestsBlockedOnViewer;
       return { ...group, entries: rank(group.entries) };
     });
   }
